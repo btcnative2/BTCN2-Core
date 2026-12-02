@@ -18,7 +18,7 @@ if (!$PackageDir) {
         $PackageDir = Join-Path $repo 'build-dna-wallet-release'
     }
 }
-if (!$DataDir) { $DataDir = Join-Path $env:LOCALAPPDATA 'BTCNative2-V4-mine' }
+if (!$DataDir) { $DataDir = Join-Path $env:LOCALAPPDATA 'BTCNative2-V4.1-MiningStudio' }
 $cli = Join-Path $PackageDir 'bin\bitcoin-cli.exe'
 if (!(Test-Path $cli -PathType Leaf)) { throw "BTC Native2 bitcoin-cli.exe not found: $cli" }
 

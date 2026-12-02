@@ -6,13 +6,15 @@ V4.1 adds Bootstrap Invite, peer exchange, persistent peer storage, LAN discover
 
 Genesis, network identity, serialization, SHA-256d, RandomX ticket format, difficulty, block timing, rewards, supply, addresses, and wallet formats retain the V4 parameters. The checkpoint development update changes when historical RandomX tickets are verified: the experimental opt-in mode can provisionally accept history before its background audit completes. Header synchronization is not proof that those tickets are valid.
 
-## Checkpoint development prerelease (2026-12-01)
+## Windows maintenance prerelease (2026-12-02)
 
-The [checkpoint prerelease](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-checkpoint-20261201) contains the updated Qt one-file, Core/CLI Windows package, and Mining Studio one-file/portable assets. Dynamic checkpoints are disabled by default. See the [checkpoint guide and verification record](doc/v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) for usage, test coverage, and limitations. Historical Phase 5-9 results below do not certify this new validation path.
+The [maintenance prerelease](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) updates Qt's remembered V4 default directory to V4.1, changes mainnet address examples to `btn21`, and lets Mining Studio select and persist its own available Tor port pair. It does not adopt or stop an unrelated Tor process. See the [maintenance notes](doc/v4.1/BTCN2_V41_MAINTENANCE_20261202.md) for verification and upgrade details.
+
+Dynamic checkpoints remain disabled by default. See the [checkpoint guide and verification record](doc/v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) before enabling provisional historical validation. Historical Phase 5-9 results below do not certify this experimental validation path.
 
 ## Current status
 
-This repository and the `v4.1.0` release are currently private staging releases. The Windows binaries are not Authenticode-signed. Verify SHA-256 checksums before running them.
+This repository and its releases remain private staging material. The Windows binaries are not Authenticode-signed. Verify SHA-256 checksums before running them.
 
 The public/mainnet release is not yet marked ready: clean-Windows execution, extended external-network coverage, and the seven-day soak test remain pending. Mainnet is not reset and no new genesis is created.
 
@@ -22,9 +24,11 @@ Read the [BTCN2 Whitepaper V1.0](doc/v4.1/BTCN2-Whitepaper-V1.0.pdf) for the ver
 
 ## Install on Windows
 
-Download `BTCN2-V4.1-Windows-x64.zip` from the [V4.1.0 release](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0), extract it to a new directory, and run `btcnative2-qt.exe`. Do not copy `wallet.dat`, `peers.dat`, blockchain directories, logs, or configuration files from another installation unless you understand the compatibility and privacy implications.
+Download `BTCN2-V4.1-Windows-x64.zip` from the [maintenance release](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-update-20261202), extract it to a new directory, and run `btcnative2-qt.exe`. The standalone `BTCN2-Qt-V4.1.exe` includes static Qt and embedded Tor. Do not copy another node's wallet, peer database, logs, configuration or private keys.
 
-The package includes the Qt wallet, daemon, CLI, wallet tool, Qt runtime, required Visual C++ runtime, and Tor runtime. Runtime data is created outside the package. Keep the package directory unchanged so the bundled `tor` directory remains available.
+The Core archive includes the Qt wallet, daemon, CLI, Tor runtime, documentation and third-party notices. The native executables use static Qt and C/C++ runtimes. Runtime data is created outside the package. The Windows default data directory is `%LOCALAPPDATA%\BTCNative2-V4.1`; blocks use its `blocks` subdirectory unless configured otherwise. Explicit custom data directories remain supported.
+
+Existing V4 data is not moved or deleted. An onion identity is stored in the node's `onion_v3_private_key` file. When moving your own bootstrap host to a different directory, back up both directories and preserve that host's key if its published address must remain unchanged. Never distribute this key to other nodes.
 
 The Qt wallet starts on BTCN2 mainnet by default. For the isolated DNA private regtest network, use a separate data directory and start with:
 
@@ -105,9 +109,11 @@ Verified in the V4.1 development cycle:
 - Phase 2 decentralized discovery implementation completed with Bootstrap Invite, peer exchange, persistent cache, LAN discovery, and recovery paths.
 - Phase 5 regtest passed targeted discovery, four-node recovery, address relay, wallet restart, SHA-256d and RandomX tests; the full `test_bitcoin` run passed 734/734 cases.
 - Phase 6 Tor multi-node topology passed. The complete external IPv4/IPv6/NAT/CGNAT matrix and seven-day soak remain pending.
-- Phase 7 V4/V4.1 compatibility and frozen consensus fingerprints passed; mainnet currently contains genesis only.
+- Phase 7 V4/V4.1 compatibility and frozen consensus fingerprints passed; mainnet contained genesis only at that historical stage.
 - Phase 8 source, history, archive, PE metadata, Tor, Invite, LAN, and privacy audits completed with documented limitations.
 - Phase 9 Core, CLI, wallet, Qt Wallet, Mining Studio OneFile/portable, and Stratum assets passed dependency, checksum, archive, privacy-string, and fresh-data smoke checks.
+
+Subsequent maintenance verification passed 57 focused DNA test cases with 3,019 assertions, checkpoint/restart and background RandomX checks, packaged Studio startup, Tor port-collision recovery and native Qt startup. Separate mainnet nodes matched the hash at height 8 and reported onion peer connections. These are targeted functional checks; they do not replace the pending extended network matrix or soak test. See the [maintenance verification scope](doc/v4.1/BTCN2_V41_MAINTENANCE_20261202.md).
 
 Detailed evidence: [Phase 5](doc/v4.1/BTCN2_V41_PHASE5_REGTEST.md), [Phase 6](doc/v4.1/BTCN2_V41_PHASE6_TESTNET.md), [Phase 9 build](doc/v4.1/BTCN2_V41_PHASE9_CLEAN_BUILD.md), and the [release checklist](doc/v4.1/BTCN2_V41_RELEASE_CHECKLIST.md).
 

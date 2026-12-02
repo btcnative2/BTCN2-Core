@@ -6,7 +6,7 @@ Start with the [project README](../README.md). Download BTCN2 binaries from the 
 
 ## Windows setup
 
-The [checkpoint development prerelease](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-checkpoint-20261201) contains:
+The [Windows maintenance prerelease](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) contains:
 
 | Asset | Purpose |
 | --- | --- |
@@ -30,11 +30,15 @@ The standalone download is named BTCN2-Qt-V4.1.exe; the client inside the Core a
 
 Bundled Tor starts automatically by default in the current Qt package. Onion connectivity requires a working Internet connection, an accurate system clock, and an initial peer/bootstrap path. Keep the wallet, chain data, RPC cookie, and Tor identity private. Allow shutdown to complete before replacing executables or reusing the data directory.
 
+Qt's default Windows datadir is `%LOCALAPPDATA%\BTCNative2-V4.1`. The maintenance update corrects a remembered V4 default without moving or deleting the old files. If a bootstrap host changes datadir, retain its own `onion_v3_private_key` to preserve its onion address. See the [maintenance notes](v4.1/BTCN2_V41_MAINTENANCE_20261202.md).
+
 The Core package also contains btcnative2d.exe and bitcoin-cli.exe. The latter is a retained executable name for the BTCN2 RPC client. Use -help for available arguments, and connect the CLI to the same data directory, chain, and RPC port as the node.
 
 ### Mining Studio
 
 Mining Studio starts a BTCN2 node and CPU mining worker. RandomX finds a capacity ticket, and SHA-256d searches the header space authorized by that ticket. RandomX does not create a separate block reward.
+
+When another process occupies Studio's Tor ports, the maintenance build selects an available loopback pair and saves it under the node's datadir. It retains ownership checks and leaves the other process running. Close the old Studio window and open the updated executable after upgrading.
 
 - [Mining Studio setup, networking, and mining controls](../contrib/dna/README-CAPACITY-V4.md)
 - [Mining Studio DNA regtest: configuration and launch commands](v4.1/BTCN2_MINING_STUDIO_REGTEST.md)

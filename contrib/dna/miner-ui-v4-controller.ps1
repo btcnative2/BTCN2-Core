@@ -49,10 +49,22 @@ $torDir = Join-Path $PSScriptRoot 'tor'
 $torBinary = Join-Path $torDir 'tor.exe'
 $torSocksPort = 39060
 $torControlPort = 39061
+$torPortsPath = Join-Path $DataDir 'miner-ui-v4-tor-ports.json'
 
-function Test-TorPort([int]$Port) {
-    return [bool](Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+function Read-TorPorts {
+    if (!(Test-Path -LiteralPath $torPortsPath -PathType Leaf)) { return }
+    $ports = Get-Content -LiteralPath $torPortsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $socks = [int]$ports.socks_port
+    $control = [int]$ports.control_port
+    if ($ports.version -ne 1 -or $socks -lt 1024 -or $socks -gt 65535 -or
+        $control -lt 1024 -or $control -gt 65535 -or $socks -eq $control) {
+        throw 'Invalid bundled Tor port settings.'
+    }
+    $script:torSocksPort = $socks
+    $script:torControlPort = $control
 }
+
+Read-TorPorts
 
 function Test-OwnedBundledTor {
     $listeners = @(Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort $torSocksPort,$torControlPort -State Listen -ErrorAction SilentlyContinue)
@@ -62,32 +74,85 @@ function Test-OwnedBundledTor {
     $oneFileCache = Join-Path $env:LOCALAPPDATA 'BTCNative2-V4.1\MiningStudio-OneFile'
     $knownBinary = $owner -and ($owner.ExecutablePath -ieq $torBinary -or
         ($owner.ExecutablePath -like (Join-Path $oneFileCache 'app-*\tor\tor.exe')))
-    return [bool]($knownBinary -and $owner.CommandLine -and $owner.CommandLine.Contains($stateDir))
+    $stateArgument = [regex]::Escape($stateDir)
+    $ownsState = $owner -and $owner.CommandLine -and
+        $owner.CommandLine -match ('(?i)(?:^|\s)--DataDirectory\s+(?:"' + $stateArgument + '"|' + $stateArgument + ')(?=\s|$)')
+    return [bool]($knownBinary -and $ownsState)
 }
 
 function Ensure-BundledTor {
     if (!(Test-Path -LiteralPath $torBinary -PathType Leaf)) { return $false }
-    $socksReady = Test-TorPort $torSocksPort
-    $controlReady = Test-TorPort $torControlPort
-    if ($socksReady -xor $controlReady) { throw "Tor port $torSocksPort or $torControlPort is already in use." }
-    if ($socksReady) {
-        if (!(Test-OwnedBundledTor)) { throw "Tor ports $torSocksPort and $torControlPort are owned by an unexpected process." }
-        return $true
-    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $lockId = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($DataDir.ToLowerInvariant()))).Replace('-', '') }
+    finally { $sha.Dispose() }
+    $mutex = [Threading.Mutex]::new($false, ('Local\BTCN2-Studio-Tor-' + $lockId))
+    $locked = $false
+    $process = $null
+    $startedTorReady = $false
+    try {
+        try { $locked = $mutex.WaitOne(15000) }
+        catch [Threading.AbandonedMutexException] { $locked = $true }
+        if (!$locked) { throw 'Another Studio instance is starting Tor. Try again shortly.' }
+        Read-TorPorts
+        if (Test-OwnedBundledTor) { return $true }
 
-    $stateDir = Join-Path $DataDir 'tor'
-    New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
-    $torArgs = @('--DataDirectory', ('"' + $stateDir + '"'),
-        '--SocksPort', "127.0.0.1:$torSocksPort", '--ControlPort', "127.0.0.1:$torControlPort",
-        '--CookieAuthentication', '1', '--GeoIPFile', ('"' + (Join-Path $torDir 'data\geoip') + '"'),
-        '--GeoIPv6File', ('"' + (Join-Path $torDir 'data\geoip6') + '"'))
-    $process = Start-Process -FilePath $torBinary -ArgumentList $torArgs -WorkingDirectory $torDir -WindowStyle Hidden -PassThru
-    for ($i = 0; $i -lt 100; ++$i) {
-        if ($process.HasExited) { throw "Bundled Tor exited with code $($process.ExitCode)." }
-        if ((Test-TorPort $torSocksPort) -and (Test-TorPort $torControlPort)) { return $true }
-        Start-Sleep -Milliseconds 100
+        # Probe actual binds, including Windows excluded-port ranges, without adopting or stopping other processes.
+        $candidates = @($torSocksPort) + @(39060..39258 | Where-Object { $_ % 2 -eq 0 })
+        $selected = $false
+        foreach ($candidate in ($candidates | Select-Object -Unique)) {
+            $control = $(if ($candidate -eq $torSocksPort) { $torControlPort } else { $candidate + 1 })
+            if (@($candidate,$control | Where-Object { $_ -in @($RpcPort,$P2PPort,($P2PPort + 1)) }).Count) { continue }
+            $socksProbe = $null; $controlProbe = $null
+            try {
+                $socksProbe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $candidate)
+                $controlProbe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $control)
+                $socksProbe.Server.ExclusiveAddressUse = $true
+                $controlProbe.Server.ExclusiveAddressUse = $true
+                $socksProbe.Start(); $controlProbe.Start()
+                $script:torSocksPort = [int]$candidate
+                $script:torControlPort = [int]$control
+                $selected = $true
+            } catch [Net.Sockets.SocketException] {
+                # Another process owns the pair, or Windows reserves it.
+            } finally {
+                if ($socksProbe) { $socksProbe.Stop() }
+                if ($controlProbe) { $controlProbe.Stop() }
+            }
+            if ($selected) { break }
+        }
+        if (!$selected) { throw 'No available loopback port pair for bundled Tor.' }
+
+        $stateDir = Join-Path $DataDir 'tor'
+        New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
+        $torArgs = @('--DataDirectory', ('"' + $stateDir + '"'),
+            '--SocksPort', "127.0.0.1:$torSocksPort", '--ControlPort', "127.0.0.1:$torControlPort",
+            '--CookieAuthentication', '1', '--GeoIPFile', ('"' + (Join-Path $torDir 'data\geoip') + '"'),
+            '--GeoIPv6File', ('"' + (Join-Path $torDir 'data\geoip6') + '"'))
+        $process = Start-Process -FilePath $torBinary -ArgumentList $torArgs -WorkingDirectory $torDir -WindowStyle Hidden -PassThru
+        for ($i = 0; $i -lt 100; ++$i) {
+            if ($process.HasExited) { throw "Bundled Tor exited with code $($process.ExitCode)." }
+            $listeners = @(Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort $torSocksPort,$torControlPort -State Listen -ErrorAction SilentlyContinue)
+            if ($listeners.Count -eq 2 -and @($listeners | Where-Object { $_.OwningProcess -ne $process.Id }).Count -eq 0 -and (Test-OwnedBundledTor)) {
+                $temporary = "$torPortsPath.$PID.tmp"
+                try {
+                    $ports = @{ version = 1; socks_port = $torSocksPort; control_port = $torControlPort }
+                    [IO.File]::WriteAllText($temporary, ($ports | ConvertTo-Json), [Text.UTF8Encoding]::new($true))
+                    Move-Item -LiteralPath $temporary -Destination $torPortsPath -Force
+                } finally { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue }
+                $startedTorReady = $true
+                return $true
+            }
+            Start-Sleep -Milliseconds 100
+        }
+        throw 'Bundled Tor did not become ready on its selected ports.'
+    } finally {
+        if ($process -and !$startedTorReady -and !$process.HasExited) {
+            $process.Kill()
+            [void]$process.WaitForExit(5000)
+        }
+        if ($locked) { $mutex.ReleaseMutex() }
+        $mutex.Dispose()
     }
-    throw 'Bundled Tor did not become ready within 10 seconds.'
 }
 
 function Invoke-Rpc([string]$Method, [string[]]$Arguments = @(), [string]$Wallet = '') {
@@ -329,6 +394,7 @@ function Get-Status {
         network_discovery_endpoints = @(); network_discovery_error = ''
         tor_bundled = [bool](Test-Path -LiteralPath $torBinary -PathType Leaf)
         tor_ready = [bool](Test-OwnedBundledTor)
+        tor_socks_port = $torSocksPort; tor_control_port = $torControlPort
         mesh_enabled = [bool]$mesh.enabled; mesh_state = [string]$mesh.state
         mesh_ip = [string]$mesh.ip; mesh_peers = @($mesh.peers).Count
         mesh_error = [string]$mesh.error

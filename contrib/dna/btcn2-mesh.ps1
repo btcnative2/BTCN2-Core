@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if (!$DataDir) { $DataDir = Join-Path $env:LOCALAPPDATA 'BTCNative2-V4-mine' }
+if (!$DataDir) { $DataDir = Join-Path $env:LOCALAPPDATA 'BTCNative2-V4.1-MiningStudio' }
 if (!$ConfigPath) { $ConfigPath = Join-Path $PSScriptRoot 'btcn2-mesh-config.json' }
 $statePath = Join-Path $DataDir 'btcn2-mesh-state.json'
 

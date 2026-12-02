@@ -21,6 +21,7 @@
 #include <validation.h>
 
 #include <QFileDialog>
+#include <QDir>
 #include <QSettings>
 #include <QMessageBox>
 
@@ -129,9 +130,19 @@ bool Intro::showIfNeeded(bool& did_show_intro, int64_t& prune_MiB)
     if(!gArgs.GetArg("-datadir", "").empty())
         return true;
     /* 1) Default data directory for operating system */
-    QString dataDir = GUIUtil::getDefaultDataDirectory();
+    const QString defaultDataDir = GUIUtil::getDefaultDataDirectory();
     /* 2) Allow QSettings to override default dir */
-    dataDir = settings.value("strDataDir", dataDir).toString();
+    QString dataDir = settings.value("strDataDir", defaultDataDir).toString();
+    // Older Qt settings can still point at the V4 default after upgrading Core.
+    const QString legacyDefaultDataDir = defaultDataDir.chopped(2); // V4.1 -> V4
+#ifdef Q_OS_WIN
+    constexpr auto pathCaseSensitivity = Qt::CaseInsensitive;
+#else
+    constexpr auto pathCaseSensitivity = Qt::CaseSensitive;
+#endif
+    const bool legacyDefault = QDir::cleanPath(QDir::fromNativeSeparators(dataDir)).compare(
+        QDir::cleanPath(legacyDefaultDataDir), pathCaseSensitivity) == 0;
+    if (legacyDefault) dataDir = defaultDataDir;
 
     if(!fs::exists(GUIUtil::QStringToPath(dataDir)) || gArgs.GetBoolArg("-choosedatadir", DEFAULT_CHOOSE_DATADIR) || settings.value("fReset", false).toBool() || gArgs.GetBoolArg("-resetguisettings", false))
     {
@@ -175,6 +186,7 @@ bool Intro::showIfNeeded(bool& did_show_intro, int64_t& prune_MiB)
         settings.setValue("strDataDir", dataDir);
         settings.setValue("fReset", false);
     }
+    if (legacyDefault) settings.setValue("strDataDir", dataDir);
     /* Only override -datadir if different from the default, to make it possible to
      * override -datadir in the bitcoin.conf file in the default data directory
      * (to be consistent with bitcoind behavior)
