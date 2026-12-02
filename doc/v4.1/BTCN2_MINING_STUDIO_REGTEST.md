@@ -1,6 +1,6 @@
 # Mining Studio V4.1 — DNA private regtest guide
 
-Use the [checkpoint prerelease](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-checkpoint-20261201) for Mining Studio regtest support. These instructions run a separate regtest wallet and chain. Regtest coins are test coins; they do not transfer to mainnet.
+Use the [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) for Mining Studio regtest support. These instructions run a separate regtest wallet and chain. Regtest coins are test coins; they do not transfer to mainnet.
 
 ## Download
 
@@ -111,5 +111,5 @@ The node restores saved chain/checkpoint data and background progress from that 
 - Confirm the source is running the same DNA regtest genesis and still advertises the peer endpoint you entered.
 - Keep both computers' system clocks correct; an incorrect clock can prevent Tor connections.
 - If no peer connects, inspect `$Data\dna-private-testnet\debug.log` and the Studio activity/error logs. Empty `getpeerinfo` means the node currently has no connected peer.
-- If Tor ports 39060/39061 are occupied, identify their owner. The updated Studio can reuse its own earlier Tor instance for the same data directory, but rejects an unrelated process. Avoid launching another Studio profile with conflicting Tor ports.
+- If Tor ports 39060/39061 are occupied, the maintenance build selects and persists another available loopback pair in `miner-ui-v4-tor-ports.json`. It can reuse its own Tor instance for the same data directory and leaves unrelated processes running. Inspect the Studio activity/error logs if no available pair can be started.
 - A height of 0 in a new directory is expected. Do not copy another user's wallet or Tor identity, and do not copy a live LevelDB directory to try to resume synchronization.

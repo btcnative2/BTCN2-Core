@@ -32,7 +32,7 @@ Package names differ on Fedora, Arch Linux, and other distributions. See [depend
 ## 2. Build BTCN2 Core
 
 ```bash
-git clone https://github.com/bitcoin-native2/BTCN2-Core.git
+git clone https://github.com/btcnative2/BTCN2-Core.git
 cd BTCN2-Core
 
 cmake -S . -B build -GNinja \

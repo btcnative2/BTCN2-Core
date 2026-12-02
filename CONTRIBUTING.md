@@ -2,7 +2,7 @@
 
 BTCN2 Core V4.1 is a Bitcoin Core-derived project focused on one blockchain, unchanged mainnet consensus, and decentralized peer discovery. Contributions are welcome for code, tests, documentation, translations, packaging, and independent network testing.
 
-Use the [BTCN2 Core repository](https://github.com/bitcoin-native2/BTCN2-Core) for project-specific changes. Do not include wallets, blockchain data, `peers.dat`, logs, credentials, private keys, build caches, or personal machine/network details in commits, issues, pull requests, or release assets.
+Use the [BTCN2 Core repository](https://github.com/btcnative2/BTCN2-Core) for project-specific changes. Do not include wallets, blockchain data, `peers.dat`, logs, credentials, private keys, build caches, or personal machine/network details in commits, issues, pull requests, or release assets.
 
 ## Before starting
 
@@ -14,7 +14,7 @@ Use the [BTCN2 Core repository](https://github.com/bitcoin-native2/BTCN2-Core) f
 
 ## Report a bug or propose a change
 
-Search [existing issues](https://github.com/bitcoin-native2/BTCN2-Core/issues) first. Include:
+Search [existing issues](https://github.com/btcnative2/BTCN2-Core/issues) first. Include:
 
 - affected version or commit;
 - operating system and build configuration;

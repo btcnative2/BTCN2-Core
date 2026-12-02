@@ -2,11 +2,11 @@
 
 BTCN2 (BTC Native2) is a Bitcoin Core-derived blockchain with SHA-256d block mining and RandomX capacity tickets. This directory contains BTCN2 setup, networking, mining, wallet, build, and development documentation.
 
-Start with the [project README](../README.md). Download BTCN2 binaries from the [project releases](https://github.com/bitcoin-native2/BTCN2-Core/releases); Bitcoin Core downloads do not run the BTCN2 chain. The repository and releases are currently private staging material, and access requires repository permission.
+Start with the [project README](../README.md). Download BTCN2 binaries from the [project releases](https://github.com/btcnative2/BTCN2-Core/releases); Bitcoin Core downloads do not run the BTCN2 chain. The repository and releases are currently private staging material, and access requires repository permission.
 
 ## Windows setup
 
-The [Windows maintenance prerelease](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) contains:
+The [Windows maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) contains:
 
 | Asset | Purpose |
 | --- | --- |
@@ -125,7 +125,7 @@ Historical reports record the binaries and scenarios tested at that time. They d
 - [Phase 6 networking report](v4.1/BTCN2_V41_PHASE6_TESTNET.md)
 - [Release checklist](v4.1/BTCN2_V41_RELEASE_CHECKLIST.md)
 
-Report BTCN2-specific bugs in [this repository's Issues](https://github.com/bitcoin-native2/BTCN2-Core/issues). Include the version, network profile, launch arguments with credentials removed, block/header heights, and relevant log excerpts. Do not post wallet keys, seed phrases, RPC credentials, or Tor identity files.
+Report BTCN2-specific bugs in [this repository's Issues](https://github.com/btcnative2/BTCN2-Core/issues). Include the version, network profile, launch arguments with credentials removed, block/header heights, and relevant log excerpts. Do not post wallet keys, seed phrases, RPC credentials, or Tor identity files.
 
 ## License and attribution
 

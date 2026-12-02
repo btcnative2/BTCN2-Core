@@ -1,5 +1,7 @@
 # BTC Native2 — experimental independent Bitcoin Core fork
 
+Historical V4 development notes. For current V4.1 installation, releases, Tor, mining and test status, use the [project README](README.md) and [documentation index](doc/README.md).
+
 Qt V4 tsnet + IPv6 distribution (21 November 2026): use `contrib/native2/windows/Package-V4-Network-Qt.ps1` and open the resulting `BTCN2-Wallet-V4.exe`. See `contrib/native2/windows/README-QT-NETWORK.md`. This replaces the installed-client requirement in the legacy Tailscale A/B launchers for the new distribution. It integrates the existing Qt core through a new launcher and a bundled tsnet helper; it does not change consensus or add native C++ tsnet widgets. The older A/B scripts remain historical test tools and are not shipped in the new package.
 
 **Status: Windows x64 development build and local smoke test completed; not production-ready.**

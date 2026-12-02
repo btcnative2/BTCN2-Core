@@ -8,7 +8,7 @@ Genesis, network identity, serialization, SHA-256d, RandomX ticket format, diffi
 
 ## Windows maintenance prerelease (2026-12-02)
 
-The [maintenance prerelease](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) updates Qt's remembered V4 default directory to V4.1, changes mainnet address examples to `btn21`, and lets Mining Studio select and persist its own available Tor port pair. It does not adopt or stop an unrelated Tor process. See the [maintenance notes](doc/v4.1/BTCN2_V41_MAINTENANCE_20261202.md) for verification and upgrade details.
+The [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) updates Qt's remembered V4 default directory to V4.1, changes mainnet address examples to `btn21`, and lets Mining Studio select and persist its own available Tor port pair. It does not adopt or stop an unrelated Tor process. See the [maintenance notes](doc/v4.1/BTCN2_V41_MAINTENANCE_20261202.md) for verification and upgrade details.
 
 Dynamic checkpoints remain disabled by default. See the [checkpoint guide and verification record](doc/v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) before enabling provisional historical validation. Historical Phase 5-9 results below do not certify this experimental validation path.
 
@@ -24,7 +24,7 @@ Read the [BTCN2 Whitepaper V1.0](doc/v4.1/BTCN2-Whitepaper-V1.0.pdf) for the ver
 
 ## Install on Windows
 
-Download `BTCN2-V4.1-Windows-x64.zip` from the [maintenance release](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-update-20261202), extract it to a new directory, and run `btcnative2-qt.exe`. The standalone `BTCN2-Qt-V4.1.exe` includes static Qt and embedded Tor. Do not copy another node's wallet, peer database, logs, configuration or private keys.
+Download `BTCN2-V4.1-Windows-x64.zip` from the [maintenance release](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261202), extract it to a new directory, and run `btcnative2-qt.exe`. The standalone `BTCN2-Qt-V4.1.exe` includes static Qt and embedded Tor. Do not copy another node's wallet, peer database, logs, configuration or private keys.
 
 The Core archive includes the Qt wallet, daemon, CLI, Tor runtime, documentation and third-party notices. The native executables use static Qt and C/C++ runtimes. Runtime data is created outside the package. The Windows default data directory is `%LOCALAPPDATA%\BTCNative2-V4.1`; blocks use its `blocks` subdirectory unless configured otherwise. Explicit custom data directories remain supported.
 
@@ -83,7 +83,7 @@ To disable automatic Tor for a controlled test, use `-autotor=0`. Do not combine
 
 `BTCN2-Mining-Studio-V4.1.exe` starts the full node and provides SHA-256d and RandomX capacity-ticket mining controls. The portable package is useful when inspecting or modifying the included scripts.
 
-Download either Mining Studio asset from the [V4.1.0 release](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0). Start the node and wait for peer discovery and synchronization before mining. Mining while isolated can produce blocks on a partitioned chain.
+Download either Mining Studio asset from the [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261202). Start the node and wait for peer discovery and synchronization before mining. Mining while isolated can produce blocks on a partitioned chain.
 
 To test the newer checkpoint build on the DNA private regtest chain, follow [Mining Studio regtest: setup, launch, synchronization, and mining](doc/v4.1/BTCN2_MINING_STUDIO_REGTEST.md). It uses a separate wallet/data directory and includes commands for the latest prerelease, Tor peers, and background RandomX monitoring.
 
@@ -94,6 +94,7 @@ The Stratum Bridge is distributed separately as `BTCN2-V4.1-Stratum-Bridge.zip`.
 Download `RELEASE_SHA256SUMS.txt` from the same release and verify the files in PowerShell:
 
 ```powershell
+Get-FileHash .\BTCN2-Qt-V4.1.exe -Algorithm SHA256
 Get-FileHash .\BTCN2-V4.1-Windows-x64.zip -Algorithm SHA256
 Get-FileHash .\BTCN2-Mining-Studio-V4.1.exe -Algorithm SHA256
 Get-FileHash .\BTCN2-Mining-Studio-V4.1-portable.zip -Algorithm SHA256
@@ -130,6 +131,6 @@ Do not reuse a V4 data directory for development tests; use dedicated data and b
 
 ## Contributing and license
 
-Report bugs and suggest changes in [Issues](https://github.com/bitcoin-native2/BTCN2-Core/issues). In pull requests, include the version, network mode, data-directory policy, and verification steps. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [testing documentation](test/README.md).
+Report bugs and suggest changes in [Issues](https://github.com/btcnative2/BTCN2-Core/issues). In pull requests, include the version, network mode, data-directory policy, and verification steps. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [testing documentation](test/README.md).
 
 BTCN2 Core retains the [MIT license](COPYING) and copyright notices from [Bitcoin Core](https://github.com/bitcoin/bitcoin).
