@@ -1,0 +1,4 @@
+# BTC Native2 V4.1 mainnet bootstrap peers.
+# Add one BTCN2 peer per line, or use a Bootstrap Invite.
+# Peers saved through Mining Studio's UI are also reconnected on restart.
+oooculunkefibijowxzrduahlq3shgg4vgi6yc3jfezghafau6x536yd.onion:19432

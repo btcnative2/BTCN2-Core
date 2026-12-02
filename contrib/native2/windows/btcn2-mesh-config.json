@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "backend": "tsnet",
+  "login_server": "",
+  "enrollment_url": "",
+  "p2p_port": 30552,
+  "local_p2p_target": "127.0.0.1:30582",
+  "exclude_peers": ["100.120.0.1", "100.120.0.2"]
+}

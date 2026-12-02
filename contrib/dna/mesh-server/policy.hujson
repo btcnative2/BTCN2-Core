@@ -1,0 +1,12 @@
+{
+  "tagOwners": {
+    "tag:btcn2-miner": ["btcn2@"]
+  },
+  "grants": [
+    {
+      "src": ["tag:btcn2-miner"],
+      "dst": ["tag:btcn2-miner"],
+      "ip": ["tcp:30552"]
+    }
+  ]
+}

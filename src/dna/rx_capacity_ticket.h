@@ -1,0 +1,64 @@
+// Copyright (c) 2026 BTC Native2 contributors
+// Distributed under the MIT software license, see COPYING.
+
+#ifndef BITCOIN_DNA_RX_CAPACITY_TICKET_H
+#define BITCOIN_DNA_RX_CAPACITY_TICKET_H
+
+#include <dna/rx.h>
+#include <primitives/block.h>
+#include <script/script.h>
+
+#include <cstdint>
+#include <optional>
+
+struct randomx_cache;
+struct randomx_vm;
+
+namespace dna {
+
+// Experimental regtest V4. One ticket authorizes exactly sixteen nTime values
+// and all 2^32 header nonces for a single immutable transaction template.
+// Different templates or parents require a new RandomX ticket.
+constexpr uint32_t CAPACITY_TIME_SLOTS{16};
+constexpr uint64_t CAPACITY_SHA_HEADERS_PER_TICKET{uint64_t{CAPACITY_TIME_SLOTS} << 32};
+
+struct RXCapacityTicket {
+    uint64_t nonce{0};
+};
+
+/** Coinbase marker must be the final, zero-value output. */
+CScript BuildRXCapacityTicketScript(const RXCapacityTicket& ticket);
+std::optional<RXCapacityTicket> ReadRXCapacityTicket(const CBlock& block);
+
+/**
+ * Candidate identifier without the last ticket output, including all coinbase
+ * inputs, outputs, witness, ordered transactions, parent, version, nBits and
+ * a 16-second nTime bucket. Excludes only the SHA nonce and ticket output.
+ * For a candidate without a ticket, the entire coinbase is included.
+ */
+std::optional<uint256> RXCapacityJobId(const CBlock& block);
+
+/** One RandomX light VM per parent; miners may test many ticket nonces. */
+class RXCapacityVerifier final {
+public:
+    explicit RXCapacityVerifier(const uint256& parent);
+    ~RXCapacityVerifier();
+    RXCapacityVerifier(const RXCapacityVerifier&) = delete;
+    RXCapacityVerifier& operator=(const RXCapacityVerifier&) = delete;
+
+    bool Ready() const { return m_vm != nullptr; }
+    bool Calculate(const uint256& job_id, uint64_t ticket_nonce, RXTarget& digest_be);
+    bool Verify(const uint256& job_id, uint64_t ticket_nonce, const RXTarget& target);
+
+private:
+    const uint256 m_parent;
+    randomx_cache* m_cache{nullptr};
+    randomx_vm* m_vm{nullptr};
+};
+
+std::optional<RXTarget> RXCapacityRegtestTarget();
+bool CheckRXCapacityBlock(const CBlock& block);
+
+} // namespace dna
+
+#endif // BITCOIN_DNA_RX_CAPACITY_TICKET_H

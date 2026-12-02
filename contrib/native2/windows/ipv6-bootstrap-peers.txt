@@ -1,0 +1,2 @@
+# Optional IPv6 bootstrap peers, one [address]:port per line.
+# Leave this file empty when using a Bootstrap Invite or the persistent peer cache.

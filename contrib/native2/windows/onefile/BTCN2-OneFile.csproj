@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AssemblyName>BTCN2-Core-V4</AssemblyName>
+    <Version>4.1.0</Version>
+    <InformationalVersion>4.1.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AssemblyVersion>4.1.0.0</AssemblyVersion>
+    <FileVersion>4.1.0.0</FileVersion>
+    <Product>BTCN2 Core</Product>
+    <Company>BTCN2 Core</Company>
+    <Description>BTCN2 Core V4 single-file launcher</Description>
+    <BTCN2PayloadZip Condition="'$(BTCN2PayloadZip)' == ''">$(MSBuildProjectDirectory)\..\..\..\..\dist\BTCNative2-Qt-V4-Tailscale-2PC-Windows-x64-20261119-124611.zip</BTCN2PayloadZip>
+    <ApplicationIcon>$(MSBuildProjectDirectory)\..\..\..\..\src\qt\res\icons\btcnative2.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(BTCN2PayloadZip)" LogicalName="BTCN2.Payload.zip" />
+    <EmbeddedResource Include="$(MSBuildProjectDirectory)\..\Start-V4-OneFile.ps1" LogicalName="BTCN2.Start.ps1" />
+  </ItemGroup>
+</Project>

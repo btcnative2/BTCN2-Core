@@ -1,0 +1,3 @@
+# One public V3 testnet node per line, host:39444 (or its actual P2P port).
+# Example only; replace with a verified BTC Native2 V3 node before packaging.
+# seed.example.invalid:39444

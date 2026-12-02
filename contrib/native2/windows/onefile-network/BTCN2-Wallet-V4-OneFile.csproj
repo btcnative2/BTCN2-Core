@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AssemblyName>BTCN2-Wallet-V4</AssemblyName>
+    <Version>4.1.0</Version>
+    <InformationalVersion>4.1.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AssemblyVersion>4.1.0.0</AssemblyVersion>
+    <FileVersion>4.1.0.0</FileVersion>
+    <Product>BTC Native2 Wallet</Product>
+    <Company>BTC Native2</Company>
+    <Description>BTC Native2 Qt V4 single-file wallet with tsnet and IPv6</Description>
+    <BTCN2PayloadZip Condition="'$(BTCN2PayloadZip)' == ''">$(MSBuildProjectDirectory)\payload.zip</BTCN2PayloadZip>
+    <ApplicationIcon>$(MSBuildProjectDirectory)\..\..\..\..\src\qt\res\icons\btcnative2.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(BTCN2PayloadZip)" LogicalName="BTCN2.Payload.zip" />
+  </ItemGroup>
+</Project>

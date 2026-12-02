@@ -1,0 +1,13 @@
+# For a local, isolated BTC Native2 main-network development node only.
+# Copy into the BTCNative2-2016 data directory as bitcoin.conf.
+server=1
+listen=0
+connect=0
+dnsseed=0
+discover=0
+natpmp=0
+rpcbind=127.0.0.1
+rpcallowip=127.0.0.1
+
+[main]
+# When devnet peers exist, remove connect=0 and configure trusted -addnode peers.

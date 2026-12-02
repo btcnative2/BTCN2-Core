@@ -1,0 +1,7 @@
+# BTC Native2 V4 public bootstrap peers.
+# Add one host:port per line. These are used as persistent outbound addnode peers.
+# To add peers without changing this package, create:
+# %LOCALAPPDATA%\BTCNative2\btcn2-peers.txt
+# The wallet combines both files, accepts at most eight unique peers, and Core
+# learns additional addresses through normal P2P address relay into peers.dat.
+# Add one public BTCN2 peer per line, or import a Bootstrap Invite in the GUI.

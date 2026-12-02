@@ -1,0 +1,129 @@
+# BTCN2 Core V4.1
+
+BTCN2 (BTC Native2) V4.1 is a Bitcoin Core-derived full node and Qt wallet with unchanged BTCN2 mainnet consensus and decentralized peer discovery.
+
+V4.1 adds Bootstrap Invite, peer exchange, persistent peer storage, LAN discovery, inbound reachability reporting, automatic port-mapping support, and optional bundled Tor networking. Every reachable node can become a potential bootstrap node; no developer-owned server or website is required for normal peer propagation.
+
+Genesis, network identity, serialization, SHA-256d, RandomX ticket format, difficulty, block timing, rewards, supply, addresses, and wallet formats retain the V4 parameters. The checkpoint development update changes when historical RandomX tickets are verified: the experimental opt-in mode can provisionally accept history before its background audit completes. Header synchronization is not proof that those tickets are valid.
+
+## Checkpoint development prerelease (2026-12-01)
+
+The [checkpoint prerelease](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0-checkpoint-20261201) contains the updated Qt one-file, Core/CLI Windows package, and Mining Studio one-file/portable assets. Dynamic checkpoints are disabled by default. See the [checkpoint guide and verification record](doc/v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) for usage, test coverage, and limitations. Historical Phase 5-9 results below do not certify this new validation path.
+
+## Current status
+
+This repository and the `v4.1.0` release are currently private staging releases. The Windows binaries are not Authenticode-signed. Verify SHA-256 checksums before running them.
+
+The public/mainnet release is not yet marked ready: clean-Windows execution, extended external-network coverage, and the seven-day soak test remain pending. Mainnet is not reset and no new genesis is created.
+
+## Whitepaper
+
+Read the [BTCN2 Whitepaper V1.0](doc/v4.1/BTCN2-Whitepaper-V1.0.pdf) for the versioned project design. See the [checkpoint development guide](doc/v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) for the behavior and verification limitations of the current experimental binaries.
+
+## Install on Windows
+
+Download `BTCN2-V4.1-Windows-x64.zip` from the [V4.1.0 release](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0), extract it to a new directory, and run `btcnative2-qt.exe`. Do not copy `wallet.dat`, `peers.dat`, blockchain directories, logs, or configuration files from another installation unless you understand the compatibility and privacy implications.
+
+The package includes the Qt wallet, daemon, CLI, wallet tool, Qt runtime, required Visual C++ runtime, and Tor runtime. Runtime data is created outside the package. Keep the package directory unchanged so the bundled `tor` directory remains available.
+
+The Qt wallet starts on BTCN2 mainnet by default. For the isolated DNA private regtest network, use a separate data directory and start with:
+
+```text
+-regtest=1 -dnaprivatetestnet=1 -dnarequirecapacityticket=1
+```
+
+Never point a test command at a live mainnet wallet or blockchain directory.
+
+## Build and mine on Linux
+
+Linux users can build the daemon, CLI, and optional Qt wallet directly from this repository. Mining uses the `dnacapacitymine` RPC; the Windows WPF Mining Studio is not required and does not run natively on Linux.
+
+Follow the [BTCN2 V4.1 Linux mining guide](doc/v4.1/BTCN2_LINUX_MINING_GUIDE.md) for dependencies, compilation, Tor networking, wallet setup, synchronization checks, CPU mining, and clean shutdown.
+
+## Decentralized discovery
+
+The node uses Bitcoin Core's AddrMan and peer-exchange behavior as the normal peer source. Learned peers are persisted in the node data directory and restored after restart. A new node cannot discover the Internet from zero without at least one valid initial path: a Bootstrap Invite, an explicitly configured peer, a reachable bootstrap path, or LAN discovery on the same network.
+
+Once connected, address relay and peer exchange allow the node to learn additional peers. The first node has no consensus privilege and is not a special authority. An isolated miner must not assume that its locally mined chain is the network chain.
+
+- [Network discovery](doc/v4.1/BTCN2_NETWORK_DISCOVERY.md)
+- [Peer exchange](doc/v4.1/BTCN2_PEER_EXCHANGE.md)
+- [First-node guide](doc/v4.1/BTCN2_FIRST_NODE_GUIDE.md)
+- [Bootstrap Invite V1](doc/v4.1/BTCN2_BOOTSTRAP_INVITE_V1.md)
+
+## Bootstrap Invite
+
+A Bootstrap Invite is a versioned, Base64URL-encoded list of peer endpoints for one BTCN2 network. It contains the network identifier, genesis hash, endpoints, and optional creation/expiry times. It never contains a wallet private key, seed phrase, RPC password, API token, or blockchain data.
+
+In the Qt wallet, open the node window, select **Network**, use **Create Invite** on a node with a reachable endpoint, and copy the result. On a new node, paste it into the Bootstrap Invite field and choose **Import Invite**. Core validates the network and genesis before adding the endpoints to AddrMan and persistent manual connections.
+
+RPC equivalents:
+
+```bash
+bitcoin-cli createbootstrapinvite '[]' 3600 false
+bitcoin-cli importbootstrapinvite "btcn2-bootstrap-v1:..." false
+bitcoin-cli getnetworkdiscoveryinfo
+```
+
+The endpoint list is taken from runtime configuration. An invite may reveal public IP addresses; share it only with intended participants. Private/LAN endpoints require explicit local-use permission and are not accepted as public discovery by default.
+
+## Tor
+
+The Qt package includes Tor and can start it automatically when `tor/tor.exe` is present. Bundled Tor uses local SOCKS/control ports and onion-only networking, allowing outbound connections without opening the P2P port on the router. The node's `.onion` address remains stable only while its Tor identity data is preserved.
+
+Tor does not discover a network with no initial peer. The node still needs a valid Bootstrap Invite, configured peer, or available bootstrap path. Tor adds latency and does not replace consensus validation or peer-diversity checks.
+
+To disable automatic Tor for a controlled test, use `-autotor=0`. Do not combine an existing proxy/Tor configuration with bundled Tor unless you intentionally manage process and port ownership.
+
+## Mining Studio
+
+`BTCN2-Mining-Studio-V4.1.exe` starts the full node and provides SHA-256d and RandomX capacity-ticket mining controls. The portable package is useful when inspecting or modifying the included scripts.
+
+Download either Mining Studio asset from the [V4.1.0 release](https://github.com/bitcoin-native2/BTCN2-Core/releases/tag/v4.1.0). Start the node and wait for peer discovery and synchronization before mining. Mining while isolated can produce blocks on a partitioned chain.
+
+To test the newer checkpoint build on the DNA private regtest chain, follow [Mining Studio regtest: setup, launch, synchronization, and mining](doc/v4.1/BTCN2_MINING_STUDIO_REGTEST.md). It uses a separate wallet/data directory and includes commands for the latest prerelease, Tor peers, and background RandomX monitoring.
+
+The Stratum Bridge is distributed separately as `BTCN2-V4.1-Stratum-Bridge.zip`. Its optional GUI requires Python 3.10+ with tkinter; the bridge connects mining hardware to the BTCN2 node and does not change consensus.
+
+## Verify checksums
+
+Download `RELEASE_SHA256SUMS.txt` from the same release and verify the files in PowerShell:
+
+```powershell
+Get-FileHash .\BTCN2-V4.1-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BTCN2-Mining-Studio-V4.1.exe -Algorithm SHA256
+Get-FileHash .\BTCN2-Mining-Studio-V4.1-portable.zip -Algorithm SHA256
+Get-FileHash .\BTCN2-V4.1-Stratum-Bridge.zip -Algorithm SHA256
+```
+
+Do not run an asset whose digest does not match the release manifest.
+
+## Test status
+
+Verified in the V4.1 development cycle:
+
+- Phase 2 decentralized discovery implementation completed with Bootstrap Invite, peer exchange, persistent cache, LAN discovery, and recovery paths.
+- Phase 5 regtest passed targeted discovery, four-node recovery, address relay, wallet restart, SHA-256d and RandomX tests; the full `test_bitcoin` run passed 734/734 cases.
+- Phase 6 Tor multi-node topology passed. The complete external IPv4/IPv6/NAT/CGNAT matrix and seven-day soak remain pending.
+- Phase 7 V4/V4.1 compatibility and frozen consensus fingerprints passed; mainnet currently contains genesis only.
+- Phase 8 source, history, archive, PE metadata, Tor, Invite, LAN, and privacy audits completed with documented limitations.
+- Phase 9 Core, CLI, wallet, Qt Wallet, Mining Studio OneFile/portable, and Stratum assets passed dependency, checksum, archive, privacy-string, and fresh-data smoke checks.
+
+Detailed evidence: [Phase 5](doc/v4.1/BTCN2_V41_PHASE5_REGTEST.md), [Phase 6](doc/v4.1/BTCN2_V41_PHASE6_TESTNET.md), [Phase 9 build](doc/v4.1/BTCN2_V41_PHASE9_CLEAN_BUILD.md), and the [release checklist](doc/v4.1/BTCN2_V41_RELEASE_CHECKLIST.md).
+
+## Build from source
+
+Install Visual Studio 2022 with C++ build tools, CMake 3.22 or later, and vcpkg. Set `VCPKG_ROOT` and use a separate build directory:
+
+```powershell
+cmake --preset vs2022-static -B build-v41
+cmake --build build-v41 --config Release --target btcnative2d bitcoin-cli bitcoin-wallet btcnative2-qt
+```
+
+Do not reuse a V4 data directory for development tests; use dedicated data and build directories.
+
+## Contributing and license
+
+Report bugs and suggest changes in [Issues](https://github.com/bitcoin-native2/BTCN2-Core/issues). In pull requests, include the version, network mode, data-directory policy, and verification steps. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [testing documentation](test/README.md).
+
+BTCN2 Core retains the [MIT license](COPYING) and copyright notices from [Bitcoin Core](https://github.com/bitcoin/bitcoin).

@@ -1,0 +1,14 @@
+# V3 open testnet bootstrap preview
+
+This is an experimental public P2P profile for the existing V3 same-attempt regtest consensus. It is **not** mainnet and uses no mainnet wallet or block database. The first seed miner uses `%LOCALAPPDATA%\BTCNative2\solo-miner-v3-open`; joining Qt wallets use `%LOCALAPPDATA%\BTCNative2-V3-Open-Qt-Wallet`. The existing local and Tailscale V3 profiles keep their current data directories and launchers.
+
+## Bootstrap sequence
+
+1. Package one miner with `contrib\dna\package-windows-solo-miner.ps1 -NetworkMode Open -FirstSeedNode`. Its P2P port is TCP 39444 and RPC is loopback 39443. Deploy it on a host with reachable public IPv4. Run `Configure-V3-Open-Firewall.ps1 -Role Miner` in elevated PowerShell to allow inbound TCP 39444 for that executable; the router may also need forwarding. PCP/NAT-PMP mapping is attempted but does not work through every router or CGNAT. Do not expose RPC.
+2. Start that node, mine a test block, then verify the V3 genesis, tip and inbound reachability from a different Internet network. `Test-V3-Open-P2P.ps1 -Role Miner` reports peer counts and advertised addresses; it does not prove remote reachability by itself.
+3. Write its verified `host:39444` address to a UTF-8 `v3-open-peers.txt`. Build joining miner packages with `-NetworkMode Open -BootstrapPeersFile <file>` and Qt packages with `-V3BootstrapPeersFile <file>`. The packagers reject empty or malformed joiner lists. Distribute only packages containing a reachable V3 bootstrap peer.
+4. On a joining wallet, run `Native2-Start-V3-Open-Testnet.cmd`. P2P listens on TCP 39445 and RPC remains loopback 39453. Use `Configure-V3-Open-Firewall.ps1 -Role Wallet` in elevated PowerShell if the wallet should accept inbound peers. Run `Test-V3-Open-P2P.ps1 -Role Wallet`. Compare `Height` and `BestBlockHash` with the seed node after sync. Joining miners use TCP 39444 and RPC 39443 on their respective machines.
+
+The clients pass each packaged bootstrap address with `-addnode`; Bitcoin Core then learns additional addresses from peers and keeps multiple outbound connections. It does not select exactly one geographically nearest peer. A node can advertise a routable address only if its network provides one, and it accepts inbound peers only if firewall/NAT permits it. Wallets behind CGNAT still sync outbound but cannot automatically become inbound-reachable public nodes.
+
+The public profile currently reuses the V3 private-regtest genesis and P2P magic. Its **separate data directories do not create a separate wire network**; do not connect older isolated regtest histories to this profile. There is no DNS seed or verified public bootstrap endpoint yet. The open-profile packages are test artifacts until a seed is deployed, checked from another network and inserted into the joining packages.
