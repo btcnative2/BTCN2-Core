@@ -1,6 +1,6 @@
 # Mining Studio V4.1 — DNA private regtest guide
 
-Use the [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) for Mining Studio regtest support. These instructions run a separate regtest wallet and chain. Regtest coins are test coins; they do not transfer to mainnet.
+Use the [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261203) for Mining Studio regtest support. These instructions run a separate regtest wallet and chain. Regtest coins are test coins; they do not transfer to mainnet.
 
 ## Download
 

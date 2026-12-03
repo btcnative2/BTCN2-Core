@@ -4,7 +4,7 @@ This prerelease adds explicit trusted capacity checkpoints, optional best-header
 
 ## Behavior
 
-- Default: dynamic header checkpoints are disabled. Historical version-2 header anchors are ignored.
+- Defaults: new Qt builds enable dynamic header checkpoints on ordinary launch. Explicit CLI, configuration or saved settings can disable them with `dnadynamiccapacitycheckpoint=0`. Daemon and Mining Studio defaults are unchanged. Historical version-2 header anchors are ignored.
 - `-dnatrustedcapacitycheckpoint=<hash>` uses a hash independently verified on a trusted V4 mainnet or capacity-ticket regtest node. Block downloads wait for that hash on the best-header chain.
 - `-dnadynamiccapacitycheckpoint=1` selects a provisional checkpoint from the first completed best-header chain each startup, without a configured block hash. Historical blocks through that session boundary skip foreground RandomX checks. All other normal block, transaction, UTXO, Merkle, and SHA validation still runs.
 - The session boundary stays fixed: blocks above it receive full RandomX validation. Restarting with the mode enabled can select a newer best-header tip.

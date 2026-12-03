@@ -599,6 +599,9 @@ void BitcoinApplication::initializeResult(bool success, interfaces::BlockAndHead
 
         // Log this only after AppInitMain finishes, as then logging setup is guaranteed complete
         qInfo() << "Platform customization:" << platformStyle->getName();
+        qInfo() << "Qt dynamic RandomX checkpoint:"
+                << gArgs.GetBoolArg("-dnadynamiccapacitycheckpoint", false)
+                << "(history remains provisional until background verification completes)";
         clientModel = new ClientModel(node(), optionsModel);
         window->setClientModel(clientModel, &tip_info);
 
@@ -819,6 +822,9 @@ int GuiMain(int argc, char* argv[])
         }
         return EXIT_FAILURE;
     }
+    // Qt defaults to provisional history with a background audit. Apply after
+    // configuration loading so explicit CLI/config/settings opt-outs still win.
+    gArgs.SoftSetBoolArg("-dnadynamiccapacitycheckpoint", true);
 #ifdef ENABLE_WALLET
     // Parse URIs on command line
     PaymentServer::ipcParseCommandLine(argc, argv);

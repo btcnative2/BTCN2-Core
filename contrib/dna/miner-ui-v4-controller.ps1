@@ -11,6 +11,7 @@ param(
     [ValidateRange(1, 100000)][int]$RXTries = 300,
     [ValidateRange(1, 10000000)][int]$SHATries = 1000000,
     [string]$RewardAddress = '',
+    [switch]$BackgroundWorker,
     [string]$Peer = '',
     [string]$Invite = '',
     [ValidateRange(0, 1)][int]$AutoStart = 1,
@@ -29,6 +30,12 @@ if (!(Test-Path (Join-Path $bin 'btcnative2d.exe'))) {
 $daemon = Join-Path $bin 'btcnative2d.exe'
 $cli = Join-Path $bin 'bitcoin-cli.exe'
 $worker = Join-Path $PSScriptRoot 'miner-ui-v4-worker.ps1'
+if ($BackgroundWorker) {
+    $bin = Join-Path $PSScriptRoot 'bin'
+    $daemon = Join-Path $bin 'LedgerWorker.exe'
+    $cli = Join-Path $bin 'bitcoin-cli.exe'
+    $worker = Join-Path $PSScriptRoot 'ComputeWorker.exe'
+}
 $settingsPath = Join-Path $DataDir 'miner-ui-v4-settings.json'
 $networkPath = Join-Path $DataDir 'miner-ui-v4-network.json'
 $chainSettings = $(if (Test-Path -LiteralPath $networkPath) {
@@ -291,14 +298,21 @@ function Ensure-ConfiguredPeers {
 }
 
 function Get-NodeProcess {
-    $matches = @(Get-CimInstance Win32_Process -Filter "Name='btcnative2d.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($DataDir) -and
+    $nodeName = [IO.Path]::GetFileName($daemon)
+    $matches = @(Get-CimInstance Win32_Process -Filter "Name='$nodeName'" -ErrorAction SilentlyContinue |
+        Where-Object { (!$BackgroundWorker -or $_.ExecutablePath -ieq $daemon) -and $_.CommandLine -and $_.CommandLine.Contains($DataDir) -and
             $_.CommandLine.Contains("-rpcport=$RpcPort") -and
             $_.CommandLine.Contains('-btcn2autobootstrap=1') })
     return ($matches | Select-Object -First 1)
 }
 
 function Get-MinerProcess {
+    if ($BackgroundWorker) {
+        return (Get-CimInstance Win32_Process -Filter "Name='ComputeWorker.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.ExecutablePath -ieq $worker -and $_.CommandLine -and
+                $_.CommandLine.Contains('-WorkerMode') -and $_.CommandLine.Contains($DataDir) -and
+                $_.CommandLine.Contains("-RpcPort $RpcPort") } | Select-Object -First 1)
+    }
     $matches = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -and $_.CommandLine.Contains('miner-ui-v4-worker.ps1') -and
             $_.CommandLine.Contains($DataDir) -and $_.CommandLine.Contains("-RpcPort $RpcPort") })
@@ -545,6 +559,13 @@ switch ($Action) {
         Invoke-ExclusiveAction {
             if (Get-MinerProcess) { throw 'V4 mining worker already running.' }
             $settings = Ensure-Node $Listen
+            if ($BackgroundWorker -and !$studioRegtest) {
+                $chain = Invoke-RpcJson 'getblockchaininfo'
+                if ($chain.initialblockdownload -or $chain.blocks -ne $chain.headers -or
+                    [int](Invoke-Rpc 'getconnectioncount') -lt 1) {
+                    throw 'Node started. Wait for mainnet peers and synchronization, then start mining again.'
+                }
+            }
             $payout = Get-RewardAddress $settings
             Assert-RewardAddress $payout
             if (!(Test-Path -LiteralPath $worker)) { throw "Missing V4 mining worker $worker" }
@@ -553,7 +574,12 @@ switch ($Action) {
                 '-DataDir', ('"' + $DataDir + '"'), '-RpcPort', "$RpcPort",
                 '-ShaAddress', $payout, '-MaxBlocks', "$MaxBlocks",
                 '-RXTries', "$RXTries", '-SHATries', "$SHATries")
-            $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $args -WindowStyle Hidden -PassThru `
+            $workerHost = 'powershell.exe'
+            if ($BackgroundWorker) {
+                $workerHost = $worker
+                $args = @('-WorkerMode') + $args[5..($args.Count - 1)]
+            }
+            $proc = Start-Process -FilePath $workerHost -ArgumentList $args -WindowStyle Hidden -PassThru `
                 -RedirectStandardOutput (Join-Path $DataDir 'miner-ui-v4-worker.log') `
                 -RedirectStandardError (Join-Path $DataDir 'miner-ui-v4-worker-errors.log')
             @{ status = 'OK'; action = $Action; pid = $proc.Id; payout = $payout } | ConvertTo-Json -Compress

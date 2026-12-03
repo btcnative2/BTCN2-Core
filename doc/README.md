@@ -2,11 +2,11 @@
 
 BTCN2 (BTC Native2) is a Bitcoin Core-derived blockchain with SHA-256d block mining and RandomX capacity tickets. This directory contains BTCN2 setup, networking, mining, wallet, build, and development documentation.
 
-Start with the [project README](../README.md). Download BTCN2 binaries from the [project releases](https://github.com/btcnative2/BTCN2-Core/releases); Bitcoin Core downloads do not run the BTCN2 chain. The repository and releases are currently private staging material, and access requires repository permission.
+Start with the [project README](../README.md). Download BTCN2 binaries from the [project releases](https://github.com/btcnative2/BTCN2-Core/releases); Bitcoin Core downloads do not run the BTCN2 chain. The repository and prerelease assets are public and available for review and testing.
 
 ## Windows setup
 
-The [Windows maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261202) contains:
+The [Windows maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261203) contains:
 
 | Asset | Purpose |
 | --- | --- |
@@ -15,6 +15,7 @@ The [Windows maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/re
 | BTCN2-Mining-Studio-V4.1.exe | Mining Studio one-file launcher with an extracted node/miner runtime |
 | BTCN2-Mining-Studio-V4.1-portable.zip | Complete Studio package with editable scripts |
 | BTCN2-V4.1-Stratum-Bridge.zip | Separate Stratum bridge package |
+| BTCN2-V4.1-BackgroundMiner.zip | Separate windowless node/CPU miner; see its included guide |
 | RELEASE_SHA256SUMS.txt | SHA256 checksums for the assets in that release |
 
 Download the checksum manifest from the same release and compare each asset's hash before running it:
@@ -22,7 +23,7 @@ Download the checksum manifest from the same release and compare each asset's ha
     Get-FileHash .\BTCN2-Qt-V4.1.exe -Algorithm SHA256
     Get-FileHash .\BTCN2-Mining-Studio-V4.1.exe -Algorithm SHA256
 
-These Windows binaries are unsigned. The checkpoint build is experimental; consult its [behavior and verification record](v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) before enabling provisional validation.
+These Windows binaries are unsigned. The checkpoint build is experimental; consult its [behavior and verification record](v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) to understand the provisional validation enabled by default in the updated Qt.
 
 ### Qt wallet and full node
 
@@ -87,7 +88,7 @@ The getblockchaininfo RPC reports blocks, headers, bestblockhash, and background
 
 The optional -dnadynamiccapacitycheckpoint=1 mode uses the first completed best-header chain in a startup session as a provisional RandomX checkpoint. Blocks through that boundary can skip foreground RandomX validation while a background worker checks their tickets. Blocks above the session boundary receive full RandomX verification. Restarting can choose a new session checkpoint.
 
-This mode is disabled by default. A header checkpoint does not prove historical tickets valid. The randomx_header_checkpoint_height field reports the provisional boundary; randomx_background_height reports the independently audited active-chain height. Do not interpret initialblockdownload=false or matching block/header heights as completion of the RandomX audit.
+New Qt builds enable this mode by default; explicit `-dnadynamiccapacitycheckpoint=0` or configuration settings take precedence. The daemon and Mining Studio keep their existing defaults. A header checkpoint does not prove historical tickets valid. The randomx_header_checkpoint_height field reports the provisional boundary; randomx_background_height reports the independently audited active-chain height. Do not interpret initialblockdownload=false or matching block/header heights as completion of the RandomX audit.
 
 See [checkpoint configuration, monitoring, and verification limitations](v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md).
 
