@@ -225,7 +225,7 @@ function Get-NetworkSettings {
         peers = $peers
         chain = $(if ([string]$settings.chain -eq 'regtest') { 'regtest' } else { 'main' })
         trusted_capacity_checkpoint = [string]$settings.trusted_capacity_checkpoint
-        dynamic_capacity_checkpoint = [bool]$settings.dynamic_capacity_checkpoint
+        dynamic_capacity_checkpoint = $(if ($settings -and $null -ne $settings.dynamic_capacity_checkpoint) { [bool]$settings.dynamic_capacity_checkpoint } else { !$BackgroundWorker })
     }
 }
 
@@ -506,7 +506,7 @@ function Ensure-Node([int]$EnableListen) {
             "-rpcport=$RpcPort", "-port=$P2PPort")
         if ($studioRegtest) { $args += @('-regtest=1', '-dnaprivatetestnet=1', '-dnarequirecapacityticket=1') }
         if ($checkpoint) { $args += "-dnatrustedcapacitycheckpoint=$checkpoint" }
-        if ($settings.dynamic_capacity_checkpoint) { $args += '-dnadynamiccapacitycheckpoint=1' }
+        $args += ('-dnadynamiccapacitycheckpoint=' + [int][bool]$settings.dynamic_capacity_checkpoint)
         if ($torEnabled) {
             $args += @("-proxy=127.0.0.1:$torSocksPort", "-torcontrol=127.0.0.1:$torControlPort",
                 '-onlynet=onion', '-listenonion=1', '-discover=0', '-dns=0', '-natpmp=0', '-landiscovery=0')

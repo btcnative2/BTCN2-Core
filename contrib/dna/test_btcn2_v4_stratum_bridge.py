@@ -6,6 +6,7 @@ from pathlib import Path
 import struct
 import types
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location(
     'btcn2_bridge', Path(__file__).with_name('btcn2-v4-stratum-bridge.py'))
@@ -18,6 +19,14 @@ ui_spec.loader.exec_module(ui_module)
 
 
 class BridgeTests(unittest.IsolatedAsyncioTestCase):
+    def test_cli_empty_success_is_null_only_for_submitblock(self):
+        args = types.SimpleNamespace(cli='bitcoin-cli.exe', datadir='unused', rpc_port=30551)
+        bridge = bridge_module.Bridge(args)
+        with mock.patch.object(bridge_module.subprocess, 'run', return_value=types.SimpleNamespace(returncode=0, stdout='', stderr='')):
+            self.assertIsNone(bridge.rpc('submitblock', '00'))
+            with self.assertRaises(json.JSONDecodeError):
+                bridge.rpc('getblockchaininfo')
+
     async def test_gui_command_keeps_password_out_of_arguments(self):
         values = {'cli': str(Path(__file__)), 'datadir': str(Path(__file__).parent),
                   'address': 'raw(51)', 'rpc_port': '30651', 'listen': '192.168.1.5',

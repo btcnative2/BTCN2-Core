@@ -267,7 +267,23 @@ if(WIN32 AND BTCN2_EMBED_TOR_DIR)
       message(FATAL_ERROR "Embedded Tor file not found: ${file}")
     endif()
   endforeach()
-  set_source_files_properties("${BTCN2_EMBED_TOR_DIR}/tor.exe" PROPERTIES QT_RESOURCE_ALIAS "tor.exe")
+  # Tor uses ANSI Win32 APIs. Its own manifest must select UTF-8, including
+  # when the node's Unicode profile directory is passed on its command line.
+  find_program(BTCN2_POWERSHELL NAMES powershell.exe REQUIRED)
+  set(prepared_tor "${CMAKE_CURRENT_BINARY_DIR}/bundled-tor/tor.exe")
+  add_custom_command(OUTPUT "${prepared_tor}"
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${prepared_tor}"
+    COMMAND "${BTCN2_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass -File
+      "${PROJECT_SOURCE_DIR}/contrib/dna/prepare-tor-utf8.ps1"
+      -InputPath "${BTCN2_EMBED_TOR_DIR}/tor.exe" -OutputPath "${prepared_tor}"
+    DEPENDS "${BTCN2_EMBED_TOR_DIR}/tor.exe"
+      "${PROJECT_SOURCE_DIR}/contrib/dna/prepare-tor-utf8.ps1"
+      "${PROJECT_SOURCE_DIR}/contrib/dna/tor-utf8.manifest"
+    VERBATIM
+  )
+  list(REMOVE_AT embedded_tor_files 0)
+  list(PREPEND embedded_tor_files "${prepared_tor}")
+  set_source_files_properties("${prepared_tor}" PROPERTIES GENERATED TRUE QT_RESOURCE_ALIAS "tor.exe")
   set_source_files_properties("${BTCN2_EMBED_TOR_DIR}/data/geoip" PROPERTIES QT_RESOURCE_ALIAS "data/geoip")
   set_source_files_properties("${BTCN2_EMBED_TOR_DIR}/data/geoip6" PROPERTIES QT_RESOURCE_ALIAS "data/geoip6")
   qt_add_resources(bitcoin-qt "btcn2_embedded_tor"

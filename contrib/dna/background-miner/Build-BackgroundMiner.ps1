@@ -21,6 +21,11 @@ Copy-Item -LiteralPath "$PackageDir\bin\bitcoin-cli.exe" -Destination "$OutputDi
 foreach ($name in @('tor','THIRD_PARTY_LICENSES','COPYING','bootstrap-peers.txt','btcn2-mesh-config.json')) {
     Copy-Item -LiteralPath (Join-Path $PackageDir $name) -Destination $OutputDir -Recurse
 }
+# Re-prepare from the input copy so legacy portable packages also receive the fix.
+$torOutput = Join-Path $OutputDir 'tor\tor.exe'
+$torTemporary = Join-Path $OutputDir 'tor\tor-utf8.exe'
+& (Join-Path $source 'prepare-tor-utf8.ps1') -InputPath (Join-Path $PackageDir 'tor\tor.exe') -OutputPath $torTemporary
+Move-Item -LiteralPath $torTemporary -Destination $torOutput -Force
 foreach ($name in @('miner-ui-v4-controller.ps1','miner-ui-v4-worker.ps1','btcn2-mesh.ps1','miner-ui-v4-firewall.ps1')) {
     Copy-Item -LiteralPath (Join-Path $source $name) -Destination $OutputDir
 }

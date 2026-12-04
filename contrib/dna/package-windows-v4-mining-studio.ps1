@@ -53,7 +53,7 @@ foreach ($required in @($torExe, (Join-Path $TorDir 'data\geoip'), (Join-Path $T
     if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing Tor runtime file: $required" }
 }
 New-Item -ItemType Directory -Path (Join-Path $stage 'tor') -Force | Out-Null
-Copy-Item -LiteralPath $torExe -Destination (Join-Path $stage 'tor')
+& (Join-Path $PSScriptRoot 'prepare-tor-utf8.ps1') -InputPath $torExe -OutputPath (Join-Path $stage 'tor\tor.exe')
 Copy-Item -LiteralPath (Join-Path $TorDir 'data') -Destination (Join-Path $stage 'tor') -Recurse
 Copy-Item -LiteralPath (Join-Path $TorDir 'docs') -Destination (Join-Path $stage 'tor') -Recurse
 

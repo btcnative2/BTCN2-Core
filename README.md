@@ -6,11 +6,11 @@ V4.1 adds Bootstrap Invite, peer exchange, persistent peer storage, LAN discover
 
 Genesis, network identity, serialization, SHA-256d, RandomX ticket format, difficulty, block timing, rewards, supply, addresses, and wallet formats retain the V4 parameters. The checkpoint development update changes when historical RandomX tickets are verified: the experimental checkpoint mode can provisionally accept history before its background audit completes. Header synchronization is not proof that those tickets are valid.
 
-## Windows maintenance prerelease (2026-12-03)
+## Windows maintenance prerelease (2026-12-04)
 
-The [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261203) updates Qt's remembered V4 default directory to V4.1, changes mainnet address examples to `btn21`, and lets Mining Studio select and persist its own available Tor port pair. It does not adopt or stop an unrelated Tor process. The latest update also enables dynamic checkpoints by default in Qt and adds a separate windowless miner package. See the [latest update notes](doc/v4.1/BTCN2_V41_UPDATE_20261203.md) for verification and upgrade details.
+The [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261204) updates Qt's remembered V4 default directory to V4.1, changes mainnet address examples to `btn21`, and lets Mining Studio select and persist its own available Tor port pair. It does not adopt or stop an unrelated Tor process. The latest update fixes bundled Tor Unicode paths, enables dynamic checkpoints by default in Mining Studio when no choice is saved, and fixes Stratum block-success reporting. The separate windowless miner remains available. See the [latest update notes](doc/v4.1/BTCN2_V41_UPDATE_20261204.md) for verification and upgrade details.
 
-New Qt builds enable dynamic checkpoints by default, including a double-click launch. The daemon and Mining Studio retain their existing defaults. Use `-dnadynamiccapacitycheckpoint=0` or the corresponding configuration setting to disable the Qt mode. See the [checkpoint guide and verification record](doc/v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) before enabling provisional historical validation. Historical Phase 5-9 results below do not certify this experimental validation path.
+New Qt builds enable dynamic checkpoints by default, including a double-click launch. Mining Studio now also defaults to enabled when no choice is saved, while preserving a saved `false`. The standalone daemon and Background Miner retain their disabled defaults. Use `-dnadynamiccapacitycheckpoint=0` or the corresponding configuration setting to disable the Qt mode. See the [checkpoint guide and verification record](doc/v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md) before enabling provisional historical validation. Historical Phase 5-9 results below do not certify this experimental validation path.
 
 ## Current status
 
@@ -24,7 +24,7 @@ Read the [BTCN2 Whitepaper V1.0](doc/v4.1/BTCN2-Whitepaper-V1.0.pdf) for the ver
 
 ## Install on Windows
 
-Download `BTCN2-V4.1-Windows-x64.zip` from the [maintenance release](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261203), extract it to a new directory, and run `btcnative2-qt.exe`. The standalone `BTCN2-Qt-V4.1.exe` includes static Qt and embedded Tor. Do not copy another node's wallet, peer database, logs, configuration or private keys.
+Download `BTCN2-V4.1-Windows-x64.zip` from the [maintenance release](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261204), extract it to a new directory, and run `btcnative2-qt.exe`. The standalone `BTCN2-Qt-V4.1.exe` includes static Qt and embedded Tor. Do not copy another node's wallet, peer database, logs, configuration or private keys.
 
 The Core archive includes the Qt wallet, daemon, CLI, Tor runtime, documentation and third-party notices. The native executables use static Qt and C/C++ runtimes. Runtime data is created outside the package. The Windows default data directory is `%LOCALAPPDATA%\BTCNative2-V4.1`; blocks use its `blocks` subdirectory unless configured otherwise. Explicit custom data directories remain supported.
 
@@ -83,7 +83,7 @@ To disable automatic Tor for a controlled test, use `-autotor=0`. Do not combine
 
 `BTCN2-Mining-Studio-V4.1.exe` starts the full node and provides SHA-256d and RandomX capacity-ticket mining controls. The portable package is useful when inspecting or modifying the included scripts.
 
-Download either Mining Studio asset from the [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261203). Start the node and wait for peer discovery and synchronization before mining. Mining while isolated can produce blocks on a partitioned chain.
+Download either Mining Studio asset from the [maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261204). Start the node and wait for peer discovery and synchronization before mining. Mining while isolated can produce blocks on a partitioned chain.
 
 To test the newer checkpoint build on the DNA private regtest chain, follow [Mining Studio regtest: setup, launch, synchronization, and mining](doc/v4.1/BTCN2_MINING_STUDIO_REGTEST.md). It uses a separate wallet/data directory and includes commands for the latest prerelease, Tor peers, and background RandomX monitoring.
 

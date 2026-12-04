@@ -59,6 +59,9 @@ class Bridge:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=330)
         if proc.returncode:
             raise RuntimeError(proc.stderr.strip() or proc.stdout.strip())
+        # bitcoin-cli prints no output for a successful submitblock (JSON null).
+        if method == 'submitblock' and not proc.stdout.strip():
+            return None
         return json.loads(proc.stdout)
 
     async def send(self, writer, payload):
@@ -143,10 +146,15 @@ class Bridge:
                 except (ValueError, TypeError, KeyError, IndexError) as exc:
                     await self.send(writer, {'id': req.get('id') if isinstance(req, dict) else None,
                         'result': None, 'error': [20, str(exc), None]})
+        except (ConnectionError, OSError):
+            pass
         finally:
             self.clients.discard(writer)
             writer.close()
-            await writer.wait_closed()
+            try:
+                await writer.wait_closed()
+            except (ConnectionError, OSError):
+                pass
 
     async def submit(self, params):
         if len(params) != 5 or not self.job or params[1] != self.job['id'] or params[2] != '':

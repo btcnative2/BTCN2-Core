@@ -20,13 +20,14 @@ RPC listens on localhost only. The bundled Tor service is the default P2P transp
 
 Saved peers and entries in `bootstrap-peers.txt` are retried when the node starts. Listening locally does not prove that the port is reachable from the Internet.
 
-## Trusted capacity checkpoint (opt-in)
+## Capacity checkpoints
 
-Mining Studio uses full RandomX verification by default. For a chain already validated on a trusted host, stop the Studio node and edit `miner-ui-v4-network.json` in its data directory. Example for the V4 regtest chain:
+Mining Studio enables experimental dynamic checkpoints by default when no choice has been saved. Historical RandomX verification is deferred to the background audit. To use an explicitly trusted hash instead, stop the Studio node and edit `miner-ui-v4-network.json` in its data directory. Example for the V4 regtest chain:
 
 ```json
 {
   "chain": "regtest",
+  "dynamic_capacity_checkpoint": false,
   "trusted_capacity_checkpoint": "0000019d9092d0ae179ba7bf25c0141c0f5db2f60823b8e361f5bdd50d7e138e",
   "peers": ["d7qtoe4ts7llzmw4ezaxrrukviwx43mqrg26xjjffnopqeppgycjyvad.onion:39444"]
 }
@@ -42,7 +43,7 @@ Nodes starting with a trusted or restored capacity checkpoint also run independe
 
 Set `"dynamic_capacity_checkpoint": true` in `miner-ui-v4-network.json` (Core/Qt: `-dnadynamiccapacitycheckpoint=1`) to choose a provisional checkpoint from the first completed best-header chain each startup, without a configured block hash. Headers still require valid SHA work. RandomX is skipped for blocks on that branch through the session checkpoint and audited in the background. The session checkpoint stays fixed; new blocks above it receive full RandomX checks. Restarting selects a new header checkpoint. `randomx_header_checkpoint_height` reports this provisional boundary (-1 while waiting for headers).
 
-This mode is disabled by default because a header checkpoint does not prove historical capacity tickets valid. Do not treat synchronization as completion of the RandomX audit. Dynamic anchors are saved with a distinct format and are ignored when restarting without this mode.
+An existing `"dynamic_capacity_checkpoint": false` is preserved and disables this mode. The standalone daemon and Background Miner still default to full foreground RandomX verification. A header checkpoint does not prove historical capacity tickets valid. Do not treat synchronization as completion of the RandomX audit. Dynamic anchors are saved with a distinct format and are ignored when restarting without this mode. Restart the node to apply the selected policy; merely reopening the UI can reuse an already running node.
 
 ## Mining behavior
 

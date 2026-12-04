@@ -6,7 +6,7 @@ Start with the [project README](../README.md). Download BTCN2 binaries from the 
 
 ## Windows setup
 
-The [Windows maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261203) contains:
+The [Windows maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261204) contains:
 
 | Asset | Purpose |
 | --- | --- |
@@ -131,3 +131,9 @@ Report BTCN2-specific bugs in [this repository's Issues](https://github.com/btcn
 ## License and attribution
 
 BTCN2 Core is distributed under the [MIT license](../COPYING). Bitcoin Core, Satoshi Nakamoto, and third-party copyright notices remain applicable. See also [asset attribution](assets-attribution.md).
+
+## 4 December 2026 maintenance update
+
+- [Release notes](v4.1/BTCN2_V41_UPDATE_20261204.md)
+- [Windows Unicode paths](v4.1/BTCN2_WINDOWS_UNICODE.md)
+- [Dynamic checkpoints and background validation](v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md)
