@@ -120,6 +120,7 @@ add_library(bitcoinqt STATIC EXCLUDE_FROM_ALL
   utilitydialog.h
   explorerpage.cpp
   explorerpage.h
+  explorersearch.h
   $<$<PLATFORM_ID:Windows>:winshutdownmonitor.cpp>
   $<$<PLATFORM_ID:Windows>:winshutdownmonitor.h>
   bitcoin.qrc
@@ -349,4 +350,13 @@ else()
     -D "XGETTEXT_EXECUTABLE=${XGETTEXT_EXECUTABLE}"
     -P ${PROJECT_SOURCE_DIR}/share/qt/translate.cmake
   )
+endif()
+
+# A focused Explorer regression test does not require the full wallet GUI suite.
+if(BUILD_TESTS)
+  add_executable(test_btcn2_explorer test/explorerpagetests.cpp explorerpage.cpp explorerpage.h)
+  target_include_directories(test_btcn2_explorer PRIVATE ${PROJECT_SOURCE_DIR}/src)
+  target_link_libraries(test_btcn2_explorer Qt6::Widgets univalue core_interface)
+  import_plugins(test_btcn2_explorer)
+  add_test(NAME test_btcn2_explorer COMMAND test_btcn2_explorer)
 endif()
