@@ -79,6 +79,7 @@ add_library(bitcoinqt STATIC EXCLUDE_FROM_ALL
   freespacechecker.h
   guiutil.cpp
   guiutil.h
+  syncstatus.h
   initexecutor.cpp
   initexecutor.h
   intro.cpp

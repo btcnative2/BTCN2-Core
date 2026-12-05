@@ -16,6 +16,19 @@ The packaging helper requires the Windows SDK manifest tool (`mt.exe`) and
 refuses to modify a signed upstream binary. Distribution copies remain unsigned.
 Upstream Tor files, existing data directories and Tor identities are retained.
 
+Standalone Qt extracts embedded Tor into a cache directory named by the SHA-256
+of its complete runtime (executable and GeoIP files). A new runtime can coexist
+with a Tor executable still in use by an older Qt process. The old cache is not
+overwritten or deleted, and Tor identity/state storage is unchanged. Extraction
+errors identify the failed file or directory rather than only showing a generic
+startup error.
+
+The cache regression test, `contrib/dna/check-qt-tor-cache.py`, starts an isolated
+legacy Tor with external networking disabled, opens standalone Qt with automatic
+Tor enabled and a Unicode DNA regtest datadir, checks all extracted resources,
+and checks that a restart reuses the same cache. It requires an existing different
+legacy runtime and does not stop the host's Tor or mainnet node.
+
 Example check using an already prepared distribution:
 
 ```powershell

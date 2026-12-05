@@ -5,6 +5,7 @@
 #include <bitcoin-build-config.h> // IWYU pragma: keep
 
 #include <qt/rpcconsole.h>
+#include <qt/syncstatus.h>
 #include <qt/forms/ui_debugwindow.h>
 
 #include <chainparams.h>
@@ -1439,7 +1440,8 @@ void RPCConsole::refreshNetworkDiscovery()
 
         QString status = tr("Network discovery\n%1\n\nBlockchain sync\n")
                              .arg(QString::fromStdString(discovery.write(2)));
-        status += tr("Active height: %1\nHeader height: %2\nVerification progress: %3\nInitial download: %4\n\nPeers (%5)\n")
+        status += GUIUtil::BlockSyncStatus(chain) + "\n" + GUIUtil::RandomXSyncStatus(chain) + "\n\n";
+        status += tr("Active height: %1\nHeader height: %2\nBlock-processing estimate: %3\nInitial download: %4\n\nPeers (%5)\n")
                       .arg(QString::fromStdString(chain.find_value("blocks").write()))
                       .arg(QString::fromStdString(chain.find_value("headers").write()))
                       .arg(QString::fromStdString(chain.find_value("verificationprogress").write()))

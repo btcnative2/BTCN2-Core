@@ -16,6 +16,7 @@
 #include <string>
 
 #include <test/util/setup_common.h>
+#include <node/context.h>
 
 #include <boost/test/unit_test.hpp>
 
@@ -358,6 +359,36 @@ BOOST_AUTO_TEST_CASE(block_malleation)
         }
         BOOST_CHECK(is_mutated(block, /*check_witness_root=*/true));
     }
+}
+
+BOOST_AUTO_TEST_CASE(zero_rate_verification_progress)
+{
+    auto& chainman = *m_node.chainman;
+    LOCK(cs_main);
+    BOOST_REQUIRE_EQUAL(chainman.GetParams().TxData().dTxRate, 0);
+    CBlockIndex header;
+    header.nHeight = 18923;
+    CBlockIndex tip;
+    tip.nHeight = 4287;
+    tip.m_chain_tx_count = 4288;
+    tip.nTime = 1796290000;
+    auto* saved_header = chainman.m_best_header;
+    chainman.m_best_header = &header;
+    BOOST_CHECK_CLOSE(chainman.GuessVerificationProgress(&tip), 4287.0 / 18923, 0.000001);
+    tip.nTime = 1; // An old tip must not turn the known-header ratio into 100%.
+    BOOST_CHECK_CLOSE(chainman.GuessVerificationProgress(&tip), 4287.0 / 18923, 0.000001);
+    tip.nHeight = 18923;
+    BOOST_CHECK_EQUAL(chainman.GuessVerificationProgress(&tip), 1);
+    tip.nHeight = 19000;
+    BOOST_CHECK_EQUAL(chainman.GuessVerificationProgress(&tip), 1);
+    tip.nHeight = 0;
+    BOOST_CHECK_EQUAL(chainman.GuessVerificationProgress(&tip), 0);
+    header.nHeight = 0;
+    BOOST_CHECK_EQUAL(chainman.GuessVerificationProgress(&tip), 0);
+    chainman.m_best_header = nullptr;
+    BOOST_CHECK_EQUAL(chainman.GuessVerificationProgress(&tip), 0);
+    BOOST_CHECK_EQUAL(chainman.GuessVerificationProgress(nullptr), 0);
+    chainman.m_best_header = saved_header;
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -6,7 +6,7 @@ Start with the [project README](../README.md). Download BTCN2 binaries from the 
 
 ## Windows setup
 
-The [Windows maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261204) contains:
+The [Windows maintenance prerelease](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.1.0-update-20261205) contains:
 
 | Asset | Purpose |
 | --- | --- |
@@ -41,6 +41,7 @@ Mining Studio starts a BTCN2 node and CPU mining worker. RandomX finds a capacit
 
 When another process occupies Studio's Tor ports, the maintenance build selects an available loopback pair and saves it under the node's datadir. It retains ownership checks and leaves the other process running. Close the old Studio window and open the updated executable after upgrading.
 
+- [Block synchronization and independent RandomX audit progress](v4.1/BTCN2_SYNC_PROGRESS.md)
 - [Mining Studio setup, networking, and mining controls](../contrib/dna/README-CAPACITY-V4.md)
 - [Mining Studio DNA regtest: configuration and launch commands](v4.1/BTCN2_MINING_STUDIO_REGTEST.md)
 - [Linux mining without the Windows Studio](v4.1/BTCN2_LINUX_MINING_GUIDE.md)
@@ -132,8 +133,9 @@ Report BTCN2-specific bugs in [this repository's Issues](https://github.com/btcn
 
 BTCN2 Core is distributed under the [MIT license](../COPYING). Bitcoin Core, Satoshi Nakamoto, and third-party copyright notices remain applicable. See also [asset attribution](assets-attribution.md).
 
-## 4 December 2026 maintenance update
+## 5 December 2026 maintenance update
 
-- [Release notes](v4.1/BTCN2_V41_UPDATE_20261204.md)
+- [Release privacy baseline](v4.1/BTCN2_RELEASE_PRIVACY.md)
+- [Release notes](v4.1/BTCN2_V41_UPDATE_20261205.md)
 - [Windows Unicode paths](v4.1/BTCN2_WINDOWS_UNICODE.md)
 - [Dynamic checkpoints and background validation](v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md)

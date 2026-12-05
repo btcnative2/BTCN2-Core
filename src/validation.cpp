@@ -5426,6 +5426,12 @@ int ChainstateManager::DnaBackgroundRandomXHeight() const
     return m_dna_rx_verified->nHeight;
 }
 
+bool ChainstateManager::DnaBackgroundRandomXRequired() const
+{
+    AssertLockHeld(cs_main);
+    return m_dna_rx_audit_required;
+}
+
 void ChainstateManager::StartDnaBackgroundRandomX()
 {
 #ifdef ENABLE_DNA_RANDOMX
@@ -5964,6 +5970,13 @@ double ChainstateManager::GuessVerificationProgress(const CBlockIndex* pindex) c
     if (pindex->m_chain_tx_count == 0) {
         LogDebug(BCLog::VALIDATION, "Block %d has unset m_chain_tx_count. Unable to estimate verification progress.\n", pindex->nHeight);
         return 0.0;
+    }
+
+    // A zero transaction-rate estimate cannot measure missing blocks.
+    if (data.dTxRate == 0) {
+        if (!m_best_header) return 0.0;
+        if (m_best_header->nHeight <= 0) return 0.0;
+        return std::clamp(double(pindex->nHeight) / m_best_header->nHeight, 0.0, 1.0);
     }
 
     const int64_t nNow{TicksSinceEpoch<std::chrono::seconds>(NodeClock::now())};
@@ -6688,6 +6701,8 @@ ChainstateManager::ChainstateManager(const util::SignalInterrupt& interrupt, Opt
                     hash->ToString(), m_dna_capacity_anchor_height);
         }
     }
+    // A checkpoint saved during full foreground validation is for the next startup.
+    m_dna_rx_audit_required = m_dna_dynamic_capacity_checkpoint || m_dna_trusted_capacity_checkpoint_hash || m_dna_capacity_anchor_hash;
 }
 
 ChainstateManager::~ChainstateManager()

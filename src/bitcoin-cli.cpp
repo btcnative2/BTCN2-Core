@@ -349,6 +349,9 @@ struct GetinfoRequestHandler : BaseRequestHandler {
         result.pushKV("blocks", batch[ID_BLOCKCHAININFO]["result"]["blocks"]);
         result.pushKV("headers", batch[ID_BLOCKCHAININFO]["result"]["headers"]);
         result.pushKV("verificationprogress", batch[ID_BLOCKCHAININFO]["result"]["verificationprogress"]);
+        for (const auto* key : {"block_sync_progress", "randomx_background_height", "randomx_background_remaining", "randomx_background_required"}) {
+            if (batch[ID_BLOCKCHAININFO]["result"].exists(key)) result.pushKV(key, batch[ID_BLOCKCHAININFO]["result"][key]);
+        }
         result.pushKV("timeoffset", batch[ID_NETWORKINFO]["result"]["timeoffset"]);
 
         UniValue connections(UniValue::VOBJ);
@@ -1109,6 +1112,12 @@ static void ParseGetInfoResult(UniValue& result)
     }
 
     result_string += strprintf("Verification progress: %s%.4f%%\n", ibd_progress_bar, ibd_progress * 100);
+    if (result.exists("block_sync_progress")) {
+        result_string += strprintf("Block-count sync (known headers): %.4f%%\n", result["block_sync_progress"].get_real() * 100);
+        result_string += strprintf("Independent RandomX audit: %s / %s; remaining %s; checkpoint audit required: %s\n",
+                                   result["randomx_background_height"].getValStr(), result["blocks"].getValStr(),
+                                   result["randomx_background_remaining"].getValStr(), result["randomx_background_required"].getValStr());
+    }
     result_string += strprintf("Difficulty: %s\n\n", result["difficulty"].getValStr());
 
     result_string += strprintf(

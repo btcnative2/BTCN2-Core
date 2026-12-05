@@ -241,10 +241,24 @@ bool BitcoinApplication::setupBundledTor()
     QString tor_exe = tor_dir + QStringLiteral("/tor.exe");
 #ifdef BTCN2_EMBEDDED_TOR
     if (!QFileInfo::exists(tor_exe)) {
-        tor_dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/EmbeddedTor");
-        const auto extract = [](const QString& resource, const QString& destination) {
+        // Windows cannot replace a Tor executable that an older Qt instance is using.
+        QCryptographicHash runtime_hash{QCryptographicHash::Sha256};
+        for (const auto* name : {":/btcn2/tor/tor.exe", ":/btcn2/tor/data/geoip", ":/btcn2/tor/data/geoip6"}) {
+            QFile input{QString::fromLatin1(name)};
+            if (!input.open(QIODevice::ReadOnly) || !runtime_hash.addData(&input)) {
+                QMessageBox::critical(nullptr, CLIENT_NAME, tr("Cannot read the embedded Tor runtime: %1").arg(QString::fromLatin1(name)));
+                return false;
+            }
+        }
+        tor_dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
+                  QStringLiteral("/EmbeddedTor/") + QString::fromLatin1(runtime_hash.result().toHex());
+        QString extract_error;
+        const auto extract = [&extract_error](const QString& resource, const QString& destination) {
             QFile input(resource);
-            if (!input.open(QIODevice::ReadOnly)) return false;
+            if (!input.open(QIODevice::ReadOnly)) {
+                extract_error = resource + QStringLiteral(": ") + input.errorString();
+                return false;
+            }
             const QByteArray data{input.readAll()};
             QFile current(destination);
             if (current.open(QIODevice::ReadOnly) &&
@@ -252,14 +266,19 @@ bool BitcoinApplication::setupBundledTor()
                     QCryptographicHash::hash(data, QCryptographicHash::Sha256)) {
                 return true;
             }
+            current.close();
             QSaveFile output(destination);
-            return output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit();
+            if (output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit()) return true;
+            extract_error = destination + QStringLiteral(": ") + output.errorString();
+            return false;
         };
         if (!QDir().mkpath(tor_dir + QStringLiteral("/data")) ||
             !extract(QStringLiteral(":/btcn2/tor/tor.exe"), tor_dir + QStringLiteral("/tor.exe")) ||
             !extract(QStringLiteral(":/btcn2/tor/data/geoip"), tor_dir + QStringLiteral("/data/geoip")) ||
             !extract(QStringLiteral(":/btcn2/tor/data/geoip6"), tor_dir + QStringLiteral("/data/geoip6"))) {
-            QMessageBox::critical(nullptr, CLIENT_NAME, tr("Cannot extract the embedded Tor runtime."));
+            QMessageBox::critical(nullptr, CLIENT_NAME,
+                                 tr("Cannot extract the embedded Tor runtime.\n%1")
+                                     .arg(extract_error.isEmpty() ? tr("Cannot create directory: %1").arg(tor_dir) : extract_error));
             return false;
         }
         tor_exe = tor_dir + QStringLiteral("/tor.exe");

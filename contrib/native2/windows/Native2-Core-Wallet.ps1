@@ -216,7 +216,9 @@ FULL NODE: ONLINE       P2P connections: $($net.connections)
 Chain: $($chain.chain)      Block height: $height
 Difficulty: $($chain.difficulty)      nBits: $($chain.bits)
 Tip hash: $($chain.bestblockhash)
-Initial sync: $($chain.initialblockdownload)      Verification: $([math]::Round([double]$chain.verificationprogress*100,3))%
+Initial sync: $($chain.initialblockdownload)      Blocks / known headers: $height / $($chain.headers)
+Block-count progress: $([math]::Round($(if ($chain.headers -gt 0) { [math]::Min(100, 100.0*$height/$chain.headers) } else { 0 }),2))%
+RandomX background audited: $($chain.randomx_background_height) / $height      Checkpoint audit required: $($chain.randomx_background_required)
 Next difficulty adjustment: height $next  (remaining $($next-$height) blocks)
 
 $walletText

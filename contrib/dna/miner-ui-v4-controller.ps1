@@ -396,6 +396,8 @@ function Get-Status {
         trusted_capacity_checkpoint = [string]$networkSettings.trusted_capacity_checkpoint
         dynamic_capacity_checkpoint = [bool]$networkSettings.dynamic_capacity_checkpoint
         randomx_background_height = 0; randomx_header_checkpoint_height = -1
+        block_sync_progress = 0.0; initialblockdownload = $true
+        randomx_background_remaining = 0; randomx_background_required = $false
         inbound_peers = 0; outbound_peers = 0; p2p_listening = $false
         listen_preference = [bool]$networkSettings.listen
         auto_start_preference = [bool]$networkSettings.auto_start
@@ -435,7 +437,15 @@ function Get-Status {
         $chain = Invoke-RpcJson 'getblockchaininfo'
         $status.height = [int]$chain.blocks
         $status.headers = [int]$chain.headers
+        $status.initialblockdownload = [bool]$chain.initialblockdownload
+        $status.block_sync_progress = $(if ($status.headers -gt 0) {
+            [math]::Min(1.0, [math]::Max(0.0, $status.height / [double]$status.headers))
+        } else { 0.0 })
         $status.randomx_background_height = [int]$chain.randomx_background_height
+        $status.randomx_background_remaining = [math]::Max(0, $status.height - $status.randomx_background_height)
+        $status.randomx_background_required = $(if ($null -ne $chain.randomx_background_required) {
+            [bool]$chain.randomx_background_required
+        } else { [bool]($networkSettings.dynamic_capacity_checkpoint -or $networkSettings.trusted_capacity_checkpoint) })
         $status.randomx_header_checkpoint_height = [int]$chain.randomx_header_checkpoint_height
         $status.difficulty = [double]$chain.difficulty
         $status.bestblockhash = [string]$chain.bestblockhash

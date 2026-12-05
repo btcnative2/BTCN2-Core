@@ -77,7 +77,12 @@ $xaml = @'
       <Border Background="#17243A" CornerRadius="11" BorderBrush="#294565" BorderThickness="1" Padding="14,10" Margin="0,0,0,18">
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock Name="Overview" Text="Not connected to the node" FontSize="12" Foreground="#BCD0E7" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <StackPanel>
+            <TextBlock Name="Overview" Text="Not connected to the node" FontSize="12" Foreground="#BCD0E7" TextWrapping="Wrap"/>
+            <TextBlock Name="SyncStatus" Text="Block sync unavailable" FontSize="12" Foreground="#FBBF24" TextWrapping="Wrap" Margin="0,5,0,0"/>
+            <ProgressBar Name="BlockSyncProgress" Minimum="0" Maximum="100" Value="0" Height="6" Margin="0,6,0,0" Foreground="#53E3C5" Background="#0A1020"/>
+            <TextBlock Name="RandomXStatus" Text="RandomX audit unavailable" FontSize="12" Foreground="#BCD0E7" TextWrapping="Wrap" Margin="0,5,0,0"/>
+          </StackPanel>
           <TextBlock Grid.Column="1" Name="Updated" Text="" Foreground="#8197B2" Margin="16,0,0,0" VerticalAlignment="Center"/>
         </Grid>
       </Border>
@@ -222,7 +227,7 @@ $xaml = @'
 
 $xmlReader = New-Object Xml.XmlNodeReader ([xml]$xaml)
 $window = [Windows.Markup.XamlReader]::Load($xmlReader)
-$names = @('NetworkBadge','FooterNetwork','NodeBadge','Overview','Updated','HeightText','SHAHashText','RXHashText','CPUText',
+$names = @('NetworkBadge','FooterNetwork','NodeBadge','Overview','SyncStatus','BlockSyncProgress','RandomXStatus','Updated','HeightText','SHAHashText','RXHashText','CPUText',
     'DifficultyText','ProofText','SHAWorkerText','RXWorkerText','StartNode','StartMining',
     'StopMining','StopNode','BlockLimit','CopySHA','CopyRX','SHABalance','SHAImmature',
     'SHAAddress','RXBalance','RXImmature','RXAddress','LastBlock','LogText','OpenFolder',
@@ -293,6 +298,27 @@ function Set-Buttons {
     $ui.SHATriesInput.IsReadOnly = $script:working -or $mining
 }
 
+function Get-SyncDisplay([object]$Status) {
+    if (!$Status.online) {
+        return @{ blocks = 'Block sync unavailable - node offline'; percent = 0; randomx = 'RandomX audit unavailable' }
+    }
+    $height = [math]::Max(0, [int]$Status.height)
+    $headers = [int]$Status.headers
+    $percent = $(if ($headers -gt 0) { [math]::Min(100.0, 100.0 * $height / $headers) } else { 0.0 })
+    $state = $(if ($headers -le 0) { 'Waiting for headers' }
+        elseif ($height -lt $headers) { 'Synchronizing blocks' }
+        elseif ($Status.initialblockdownload) { 'Known headers reached; initial download still active' }
+        elseif ($Status.randomx_background_required -and $Status.randomx_background_remaining -gt 0) { 'Known headers synced; RandomX audit pending' }
+        else { 'Synced to known headers' })
+    $audit = [math]::Min($height, [math]::Max(0, [int]$Status.randomx_background_height))
+    $remaining = [math]::Max(0, $height - $audit)
+    $randomx = $(if ($Status.randomx_background_required) {
+        if ($remaining -gt 0) { "RandomX background audit: $audit / $height - $remaining blocks pending; history remains provisional" }
+        else { "RandomX background audit: $audit / $height - fully verified through the local tip" }
+    } else { "RandomX foreground validation - independent background audit: $audit / $height (not required by current mode)" })
+    return @{ blocks = ('{0}: {1:N0} / {2:N0} ({3:N2}% by block count)' -f $state, $height, [math]::Max(0, $headers), $percent); percent = $percent; randomx = $randomx }
+}
+
 function Update-View([object]$Status) {
     $script:state = $Status
     $window.Title = "BTC Native2 | Mining Studio V4.1 $($Status.network)"
@@ -308,6 +334,10 @@ function Update-View([object]$Status) {
     $ui.NodeBadge.Text = $(if ($online) { '● Node online' } else { '● Node offline' })
     $ui.NodeBadge.Foreground = $(if ($online) { '#53E3C5' } else { '#FBBF24' })
     $ui.Overview.Text = $(if ($online) { "Node V4 PID $($Status.pid) · $($Status.total_mined) blocks mined by this app · SHA and RandomX on one CPU" } else { 'Node offline · Start it to create the V4 mining wallet' })
+    $sync = Get-SyncDisplay $Status
+    $ui.SyncStatus.Text = $sync.blocks
+    $ui.BlockSyncProgress.Value = $sync.percent
+    $ui.RandomXStatus.Text = $sync.randomx
     if ($online -and $Status.dynamic_capacity_checkpoint) {
         $ui.Overview.Text += " · Headers $($Status.headers), blocks $($Status.height) · provisional checkpoint $($Status.randomx_header_checkpoint_height) · RandomX verified $($Status.randomx_background_height)"
     } elseif ($online -and $Status.trusted_capacity_checkpoint) {

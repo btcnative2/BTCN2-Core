@@ -63,6 +63,8 @@ cmake --build build-v41 --config Release --target btcnative2d bitcoin-cli bitcoi
 
 Use the project test guides for [unit tests](src/test/README.md) and [functional tests](test/README.md). At minimum, run the tests relevant to the changed subsystem. Discovery or consensus-adjacent changes should also run the focused Bootstrap Invite/LAN tests and the applicable regtest topology tests.
 
+Follow the [release privacy baseline](doc/v4.1/BTCN2_RELEASE_PRIVACY.md) for identity, metadata, nested payloads and publication checks. Keep detailed audit evidence outside the repository.
+
 Before submitting a release-related change, verify:
 
 - no consensus fingerprint or genesis change;

@@ -137,6 +137,13 @@ void ModalOverlay::tipUpdate(int count, const QDateTime& blockDate, double nVeri
         }
     }
 
+    if (Params().TxData().dTxRate == 0) {
+        // Height ratios are not a reliable estimate of remaining RandomX processing time.
+        ui->progressIncreasePerH->setText(tr("Unknown…"));
+        ui->expectedTimeLeft->setText(tr("Unknown…"));
+        ui->percentageProgress->setToolTip(tr("Progress by known block count; excludes the independent RandomX audit"));
+    }
+
     // show the last block date
     ui->newestBlockDate->setText(blockDate.toString());
 

@@ -20,6 +20,7 @@
 #include <qt/platformstyle.h>
 #include <qt/rpcconsole.h>
 #include <qt/explorerpage.h>
+#include <qt/syncstatus.h>
 #include <qt/utilitydialog.h>
 
 #ifdef ENABLE_WALLET
@@ -228,6 +229,34 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
 #ifdef Q_OS_MACOS
     m_app_nap_inhibitor = new CAppNapInhibitor;
 #endif
+
+    m_sync_status = new QLabel(this);
+    m_sync_status->setWordWrap(true);
+    statusBar()->addWidget(m_sync_status, 1);
+    auto* sync_timer = new QTimer(this);
+    connect(sync_timer, &QTimer::timeout, this, [this] {
+        if (!clientModel) return;
+        try {
+            const auto info = m_node.executeRpc("getblockchaininfo", UniValue(UniValue::VARR), "");
+            m_sync_status->setText(GUIUtil::BlockSyncStatus(info) + "\n" + GUIUtil::RandomXSyncStatus(info));
+            m_sync_status->setToolTip(GUIUtil::RandomXSyncStatus(info));
+            // Background audits advance without emitting a new block-tip notification.
+            if (info["blocks"].getInt<int>() < info["headers"].getInt<int>() || info["initialblockdownload"].get_bool()) {
+                labelBlocksIcon->setThemedPixmap(QStringLiteral(":/animation/spinner-000"), STATUSBAR_ICONSIZE, STATUSBAR_ICONSIZE);
+                labelBlocksIcon->setToolTip(m_sync_status->text());
+            } else if (info["randomx_background_required"].get_bool() && info["randomx_background_remaining"].getInt<int>() > 0) {
+                labelBlocksIcon->setThemedPixmap(QStringLiteral(":/icons/warning"), STATUSBAR_ICONSIZE, STATUSBAR_ICONSIZE);
+                labelBlocksIcon->setToolTip(m_sync_status->text());
+            } else if (!info["initialblockdownload"].get_bool() && info["blocks"].getInt<int>() >= info["headers"].getInt<int>() &&
+                       QDateTime::currentSecsSinceEpoch() - info["time"].getInt<int64_t>() < MAX_BLOCK_TIME_GAP) {
+                labelBlocksIcon->setThemedPixmap(QStringLiteral(":/icons/synced"), STATUSBAR_ICONSIZE, STATUSBAR_ICONSIZE);
+                labelBlocksIcon->setToolTip(m_sync_status->text());
+            }
+        } catch (...) {
+            m_sync_status->setText(tr("Sync status unavailable"));
+        }
+    });
+    sync_timer->start(2000);
 
     GUIUtil::handleCloseWindowShortcut(this);
 }
@@ -1178,7 +1207,7 @@ void BitcoinGUI::setNumBlocks(int count, const QDateTime& blockDate, double nVer
     tooltip = tr("Processed %n block(s) of transaction history.", "", count);
 
     // Set icon state: spinning if catching up, tick otherwise
-    if (secs < MAX_BLOCK_TIME_GAP) {
+    if (secs < MAX_BLOCK_TIME_GAP && count >= clientModel->getHeaderTipHeight() && !m_node.isInitialBlockDownload()) {
         tooltip = tr("Up to date") + QString(".<br>") + tooltip;
         labelBlocksIcon->setThemedPixmap(QStringLiteral(":/icons/synced"), STATUSBAR_ICONSIZE, STATUSBAR_ICONSIZE);
 

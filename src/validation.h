@@ -1002,6 +1002,7 @@ private:
     int m_dna_capacity_anchor_height GUARDED_BY(::cs_main){-1};
     std::optional<uint256> m_dna_trusted_capacity_checkpoint_hash GUARDED_BY(::cs_main);
     bool m_dna_dynamic_capacity_checkpoint{false};
+    bool m_dna_rx_audit_required{false};
     const CBlockIndex* m_dna_session_checkpoint GUARDED_BY(::cs_main){nullptr};
     std::thread m_dna_rx_thread;
     std::atomic<bool> m_dna_rx_stop{false};
@@ -1030,6 +1031,7 @@ public:
     void StartDnaBackgroundRandomX();
     void StopDnaBackgroundRandomX();
     int DnaBackgroundRandomXHeight() const EXCLUSIVE_LOCKS_REQUIRED(GetMutex());
+    bool DnaBackgroundRandomXRequired() const EXCLUSIVE_LOCKS_REQUIRED(GetMutex());
     void CaptureDnaHeaderCheckpoint(const CBlockIndex* header) EXCLUSIVE_LOCKS_REQUIRED(GetMutex());
     int DnaHeaderCheckpointHeight() const EXCLUSIVE_LOCKS_REQUIRED(GetMutex());
     bool DnaTrustedCheckpointHeadersReady() const EXCLUSIVE_LOCKS_REQUIRED(GetMutex());

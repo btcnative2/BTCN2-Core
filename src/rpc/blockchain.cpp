@@ -53,6 +53,7 @@
 #include <validationinterface.h>
 #include <versionbits.h>
 
+#include <algorithm>
 #include <cstdint>
 
 #include <condition_variable>
@@ -1342,7 +1343,7 @@ RPCHelpMan getblockchaininfo()
             RPCResult::Type::OBJ, "", "",
             {
                 {RPCResult::Type::STR, "chain", "current network name (" LIST_CHAIN_NAMES ")"},
-                {RPCResult::Type::NUM, "blocks", "the height of the most-work fully-validated chain. The genesis block has height 0"},
+                {RPCResult::Type::NUM, "blocks", "the active chain height; checkpoint history may still await the independent RandomX audit. Genesis has height 0"},
                 {RPCResult::Type::NUM, "headers", "the current number of headers we have validated"},
                 {RPCResult::Type::STR, "bestblockhash", "the hash of the currently best block"},
                 {RPCResult::Type::STR_HEX, "bits", "nBits: compact representation of the block difficulty target"},
@@ -1350,7 +1351,10 @@ RPCHelpMan getblockchaininfo()
                 {RPCResult::Type::NUM, "difficulty", "the current difficulty"},
                 {RPCResult::Type::NUM_TIME, "time", "The block time expressed in " + UNIX_EPOCH_TIME},
                 {RPCResult::Type::NUM_TIME, "mediantime", "The median block time expressed in " + UNIX_EPOCH_TIME},
-                {RPCResult::Type::NUM, "verificationprogress", "estimate of verification progress [0..1]"},
+                {RPCResult::Type::NUM, "verificationprogress", "estimate of block-processing progress [0..1]; excludes the independent RandomX audit"},
+                {RPCResult::Type::NUM, "block_sync_progress", "Active block height divided by the best known header height [0..1]; not a time estimate or proof of network freshness"},
+                {RPCResult::Type::NUM, "randomx_background_remaining", "Active-chain blocks not yet covered by the contiguous independent background audit; may already have foreground validation"},
+                {RPCResult::Type::BOOL, "randomx_background_required", "Checkpoint mode is configured and historical RandomX requires an independent audit; does not guarantee the audit thread is running"},
                 {RPCResult::Type::BOOL, "initialblockdownload", "(debug information) estimate of whether this node is in Initial Block Download mode"},
                 {RPCResult::Type::NUM, "randomx_background_height", "Checkpoint history independently checked by the background RandomX verifier; 0 if no progress"},
                 {RPCResult::Type::NUM, "randomx_header_checkpoint_height", "Provisional best-header checkpoint for this session, or -1 if not established"},
@@ -1393,6 +1397,10 @@ RPCHelpMan getblockchaininfo()
     obj.pushKV("time", tip.GetBlockTime());
     obj.pushKV("mediantime", tip.GetMedianTimePast());
     obj.pushKV("verificationprogress", chainman.GuessVerificationProgress(&tip));
+    const int headers{chainman.m_best_header ? chainman.m_best_header->nHeight : -1};
+    obj.pushKV("block_sync_progress", headers > 0 ? std::clamp(double(height) / headers, 0.0, 1.0) : 0.0);
+    obj.pushKV("randomx_background_remaining", std::max(0, height - chainman.DnaBackgroundRandomXHeight()));
+    obj.pushKV("randomx_background_required", chainman.DnaBackgroundRandomXRequired());
     obj.pushKV("initialblockdownload", chainman.IsInitialBlockDownload());
     obj.pushKV("randomx_background_height", chainman.DnaBackgroundRandomXHeight());
     obj.pushKV("randomx_header_checkpoint_height", chainman.DnaHeaderCheckpointHeight());
