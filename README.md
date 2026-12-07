@@ -1,3 +1,5 @@
+> BTCN2 v4.2.0 configures the ticket V3 mainnet hard fork at block 18,924. Read [release notes and verification limits](doc/v4.2/RELEASE_NOTES.md) before upgrading.
+
 # BTCN2 Core V4.1
 
 BTCN2 (BTC Native2) V4.1 is a Bitcoin Core-derived full node and Qt wallet with unchanged BTCN2 mainnet consensus and decentralized peer discovery.

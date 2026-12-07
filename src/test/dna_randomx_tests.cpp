@@ -188,6 +188,136 @@ BOOST_AUTO_TEST_CASE(capacity_v4_ticket_bounds_sha_work_to_one_immutable_templat
     BOOST_CHECK(!dna::CheckRXCapacityBlock(change));
 }
 
+BOOST_AUTO_TEST_CASE(capacity_v2_lab_mutation_bounds_and_legacy_rejection)
+{
+    CMutableTransaction cb;
+    cb.vin.resize(1);
+    cb.vin[0].scriptSig = CScript{} << OP_1 << std::vector<unsigned char>(10, 0);
+    cb.vout.emplace_back(50 * COIN, CScript{} << OP_TRUE);
+    CBlock block;
+    block.nVersion = 0x20000000;
+    block.hashPrevBlock = uint256{190};
+    block.nTime = 1795000001;
+    block.nBits = 0x207fffff;
+    block.vtx = {MakeTransactionRef(cb)};
+    const auto job{dna::RXCapacityJobId(block, 2)};
+    BOOST_REQUIRE(job);
+    BOOST_CHECK(dna::RXCapacityJobId(block) != job);
+    auto change{block};
+    change.nVersion ^= dna::CAPACITY_V2_VERSION_MASK;
+    change.nNonce = 0xffffffff;
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) == job);
+    cb.vin[0].scriptSig[cb.vin[0].scriptSig.size() - 2] = 0xff;
+    cb.vin[0].scriptSig.back() = 0xff;
+    change.vtx[0] = MakeTransactionRef(cb);
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) == job);
+    change.nVersion ^= 1;
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) != job);
+    change = block;
+    ++change.nTime;
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) != job);
+    change = block;
+    ++change.nBits;
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) != job);
+    change = block;
+    change.hashPrevBlock = uint256{191};
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) != job);
+    change = block;
+    cb = CMutableTransaction{*block.vtx[0]};
+    --cb.vout[0].nValue;
+    change.vtx[0] = MakeTransactionRef(cb);
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) != job);
+    cb = CMutableTransaction{*block.vtx[0]};
+    cb.vin[0].scriptSig[2] = 1; // Extranonce1 remains committed.
+    change.vtx[0] = MakeTransactionRef(cb);
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) != job);
+    cb.vin[0].scriptSig << OP_TRUE; // Extra suffix is not a mutable field.
+    change.vtx[0] = MakeTransactionRef(cb);
+    BOOST_CHECK(!dna::RXCapacityJobId(change, 2));
+    BOOST_CHECK(!dna::RXCapacityJobId(block, 4));
+    cb = CMutableTransaction{*block.vtx[0]};
+    cb.vin[0].scriptSig = CScript{} << OP_1 << OP_PUSHDATA1;
+    cb.vin[0].scriptSig.push_back(10);
+    cb.vin[0].scriptSig.insert(cb.vin[0].scriptSig.end(), 10, 0);
+    change.vtx[0] = MakeTransactionRef(cb);
+    BOOST_CHECK(!dna::RXCapacityJobId(change, 2)); // Same data, noncanonical push.
+    cb = CMutableTransaction{*block.vtx[0]};
+    cb.vin[0].scriptWitness.stack = {{1, 2, 3}};
+    change.vtx[0] = MakeTransactionRef(cb);
+    BOOST_CHECK(dna::RXCapacityJobId(change, 2) != job);
+    dna::RXCapacityVerifier verifier{block.hashPrevBlock};
+    const auto target{dna::RXCapacityRegtestTarget()};
+    BOOST_REQUIRE(verifier.Ready() && target);
+    uint64_t nonce{0};
+    while (nonce < 4096 && !verifier.Verify(*job, nonce, *target)) ++nonce;
+    BOOST_REQUIRE(nonce < 4096);
+    cb = CMutableTransaction{*block.vtx[0]};
+    cb.vout.emplace_back(0, dna::BuildRXCapacityTicketScript({nonce, 2}));
+    block.vtx[0] = MakeTransactionRef(cb);
+    block.hashMerkleRoot = BlockMerkleRoot(block);
+    BOOST_CHECK(!dna::CheckRXCapacityBlock(block));
+    BOOST_CHECK(dna::CheckRXCapacityBlock(block, true));
+    BOOST_CHECK(!dna::RXCapacityJobId(block));
+    block.nVersion ^= dna::CAPACITY_V2_VERSION_MASK;
+    cb.vin[0].scriptSig.back() = 0x81;
+    block.vtx[0] = MakeTransactionRef(cb);
+    block.hashMerkleRoot = BlockMerkleRoot(block);
+    BOOST_CHECK(dna::CheckRXCapacityBlock(block, true));
+    block.hashMerkleRoot = uint256{192};
+    BOOST_CHECK(!dna::CheckRXCapacityBlock(block, true));
+}
+
+BOOST_AUTO_TEST_CASE(capacity_v3_lab_binds_timestamp_window_anchor)
+{
+    CMutableTransaction cb;
+    cb.vin.resize(1);
+    cb.vin[0].scriptSig = CScript{} << OP_1 << std::vector<unsigned char>(10, 0);
+    cb.vout.emplace_back(50 * COIN, CScript{} << OP_TRUE);
+    CBlock block;
+    block.nVersion = 0x20000000;
+    block.hashPrevBlock = uint256{193};
+    block.nTime = 1795000015; // A V1 bucket edge must not truncate this window.
+    block.nBits = 0x207fffff;
+    block.vtx = {MakeTransactionRef(cb)};
+    const auto job{dna::RXCapacityJobId(block, 3)};
+    const auto target{dna::RXCapacityRegtestTarget()};
+    BOOST_REQUIRE(job && target);
+    dna::RXCapacityVerifier verifier{block.hashPrevBlock};
+    BOOST_REQUIRE(verifier.Ready());
+    uint64_t nonce{0};
+    while (nonce < 4096 && !verifier.Verify(*job, nonce, *target)) ++nonce;
+    BOOST_REQUIRE(nonce < 4096);
+    cb.vout.emplace_back(0, dna::BuildRXCapacityTicketScript({nonce, 3, block.nTime}));
+    block.vtx[0] = MakeTransactionRef(cb);
+    block.hashMerkleRoot = BlockMerkleRoot(block);
+    BOOST_CHECK(dna::RXCapacityJobId(block, 3) == job);
+    BOOST_CHECK(!dna::CheckRXCapacityBlock(block));
+    BOOST_CHECK(dna::CheckRXCapacityBlock(block, true));
+    for (uint32_t delta{0}; delta < 16; ++delta) {
+        auto change{block};
+        change.nTime += delta;
+        change.nVersion ^= dna::CAPACITY_V2_VERSION_MASK;
+        BOOST_CHECK(dna::RXCapacityJobId(change, 3) == job);
+    }
+    auto change{block};
+    change.nTime += 15;
+    BOOST_CHECK(dna::CheckRXCapacityBlock(change, true));
+    change.nTime = block.nTime + 16;
+    BOOST_CHECK(!dna::RXCapacityJobId(change, 3));
+    change.nTime = block.nTime - 1;
+    BOOST_CHECK(!dna::RXCapacityJobId(change, 3));
+    cb.vout.back().scriptPubKey = dna::BuildRXCapacityTicketScript({nonce, 3, block.nTime - 1});
+    change = block;
+    change.vtx[0] = MakeTransactionRef(cb);
+    BOOST_CHECK(dna::RXCapacityJobId(change, 3) != job);
+    cb.vout.back().scriptPubKey = dna::BuildRXCapacityTicketScript({nonce, 3, 0xfffffff8});
+    change.vtx[0] = MakeTransactionRef(cb);
+    change.nTime = 0xffffffff;
+    BOOST_CHECK(dna::RXCapacityJobId(change, 3));
+    change.nTime = 0; // No wrapping the authorized window.
+    BOOST_CHECK(!dna::RXCapacityJobId(change, 3));
+}
+
 BOOST_AUTO_TEST_CASE(light_randomx_checks_real_proof_and_bindings)
 {
     const uint256 anchor{55};

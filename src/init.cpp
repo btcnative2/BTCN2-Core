@@ -467,6 +467,7 @@ void SetupServerArgs(ArgsManager& argsman, bool can_listen_ipc)
     argsman.AddArg("-dnarequirerxproof", "EXPERIMENTAL REGTEST ONLY: require a fixed-target RandomX transaction prevalidation proof in every non-genesis SHA block (default: 0). All connected regtest nodes must use the same setting.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
     argsman.AddArg("-dnarequirerxjobbinding", "EXPERIMENTAL REGTEST ONLY: require version-2 RandomX proof bound to the SHA mining job and all coinbase payouts. Requires -dnarequirerxproof=1. Use a fresh, isolated regtest chain (default: 0).", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
     argsman.AddArg("-dnarequiresameattempt", "EXPERIMENTAL REGTEST ONLY: V3 requires both SHA256d and RandomX PoW on the identical 80-byte SHA header and nonce. Mutually exclusive with V1/V2 RX proof flags. Requires a fresh isolated regtest chain (default: 0).", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+    argsman.AddArg("-dnaasiclab", "LAB ONLY: allow capacity-ticket formats 2/3 for ASIC protocol tests. Requires fresh isolated regtest with -dnarequirecapacityticket=1. Not a mainnet upgrade.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
     argsman.AddArg("-dnarequirecapacityticket", "EXPERIMENTAL REGTEST override: require the mainnet V4 RX ticket rule on a fresh isolated regtest chain. Mainnet always enforces this consensus rule.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
     argsman.AddArg("-dnatrustedcapacitycheckpoint=<hash>", "Opt-in V4 mainnet or capacity-ticket regtest: trust a block hash independently verified on another node and skip historical RandomX capacity tickets on its ancestors. Do not use a hash supplied solely by an untrusted peer.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
     argsman.AddArg("-dnadynamiccapacitycheckpoint", "EXPERIMENTAL: use the first completed best-header tip each startup as a provisional RandomX checkpoint; background verification is required. History remains unverified until the background audit catches up (daemon default: 0; Qt default: 1).", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
@@ -985,6 +986,9 @@ bool AppInitParameterInteraction(const ArgsManager& args)
 #ifdef ENABLE_DNA_RANDOMX
     const bool same_attempt{args.GetBoolArg("-dnarequiresameattempt", false)};
     const bool capacity_ticket{args.GetBoolArg("-dnarequirecapacityticket", false)};
+    if (args.GetBoolArg("-dnaasiclab", false) && (chain != ChainType::REGTEST || !capacity_ticket)) {
+        return InitError(Untranslated("-dnaasiclab=1 requires isolated -regtest -dnarequirecapacityticket=1; mainnet is not supported"));
+    }
     const auto trusted_checkpoint{args.GetArg("-dnatrustedcapacitycheckpoint", "")};
     if (!trusted_checkpoint.empty() &&
         ((chain != ChainType::MAIN && (chain != ChainType::REGTEST || !capacity_ticket)) ||

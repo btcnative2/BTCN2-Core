@@ -2452,12 +2452,17 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
                                  "bad-dna-same-attempt", "RandomX PoW failed for SHA header and nonce");
         }
     }
+    if (pindex->nHeight > 0 && params.GetConsensus().enforce_dna_capacity_ticket &&
+        !dna::CheckRXCapacityVersion(block, params.GetConsensus(), pindex->nHeight)) {
+        return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
+                             "bad-dna-capacity-version", "capacity ticket version does not match activation height");
+    }
     // CheckBlock already verified the ticket when full PoW and merkle checks
     // ran. The fJustCheck path skips those checks, so enforce it here then.
     if (!block.fChecked &&
         check_capacity_ticket &&
         params.GetConsensus().enforce_dna_capacity_ticket &&
-        !dna::CheckRXCapacityBlock(block)) {
+        !dna::CheckRXCapacityBlock(block, params.GetConsensus().allow_dna_capacity_v2_lab || params.GetConsensus().dna_capacity_v3_height >= 0)) {
         return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
                              "bad-dna-capacity-ticket", "invalid RandomX capacity ticket on SHA block");
     }
@@ -4123,7 +4128,7 @@ bool CheckBlock(const CBlock& block, BlockValidationState& state, const Consensu
     // full block is present. ConnectBlock covers paths that skip full checks.
     if (fCheckPOW && fCheckMerkleRoot && fCheckCapacityTicket && block.GetHash() != consensusParams.hashGenesisBlock &&
         consensusParams.enforce_dna_capacity_ticket &&
-        !dna::CheckRXCapacityBlock(block)) {
+        !dna::CheckRXCapacityBlock(block, consensusParams.allow_dna_capacity_v2_lab || consensusParams.dna_capacity_v3_height >= 0)) {
         return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
                              "bad-dna-capacity-ticket", "invalid RandomX capacity ticket on SHA block");
     }
@@ -4326,6 +4331,13 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
 static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& state, const ChainstateManager& chainman, const CBlockIndex* pindexPrev)
 {
     const int nHeight = pindexPrev == nullptr ? 0 : pindexPrev->nHeight + 1;
+#ifdef ENABLE_DNA_RANDOMX
+    if (nHeight > 0 && chainman.GetConsensus().enforce_dna_capacity_ticket &&
+        !dna::CheckRXCapacityVersion(block, chainman.GetConsensus(), nHeight)) {
+        return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
+                             "bad-dna-capacity-version", "capacity ticket version does not match activation height");
+    }
+#endif
 
     // Enforce BIP113 (Median Time Past).
     bool enforce_locktime_median_time_past{false};
@@ -5362,6 +5374,15 @@ void ChainstateManager::MaybeCaptureDnaCapacityAnchor()
         }
     }
 
+    // A persisted checkpoint must never outrun the block index and chainstate:
+    // a crash after submitblock must retain the fully connected tip on restart.
+    BlockValidationState flush_state;
+    if (!ActiveChainstate().FlushStateToDisk(flush_state, FlushStateMode::ALWAYS)) {
+        LogWarning("Cannot persist V4 capacity checkpoint: chainstate flush failed (%s)",
+                   flush_state.ToString());
+        return;
+    }
+
     if (!gArgs.GetSettingsPath()) {
         LogWarning("Cannot persist V4 capacity bootstrap checkpoint because settings are disabled");
         return;
@@ -5503,11 +5524,11 @@ void ChainstateManager::RunDnaBackgroundRandomX()
             }
             // CheckBlock's fChecked cache must not suppress the independent RX audit.
             const auto ticket{dna::ReadRXCapacityTicket(block)};
-            const auto job{dna::RXCapacityJobId(block)};
+            const auto job{dna::RXCapacityJobId(block, ticket && ticket->version >= 2 && (GetConsensus().allow_dna_capacity_v2_lab || GetConsensus().CapacityV3Active(next->nHeight)) ? ticket->version : 1)};
             const auto target{dna::RXCapacityRegtestTarget()};
             dna::RXCapacityVerifier verifier{block.hashPrevBlock};
             if (!verifier.Ready()) throw std::runtime_error("Cannot allocate background RandomX verifier");
-            const bool valid{ticket && job && target && verifier.Verify(*job, ticket->nonce, *target)};
+            const bool valid{dna::CheckRXCapacityVersion(block, GetConsensus(), next->nHeight) && ticket && job && target && verifier.Verify(*job, ticket->nonce, *target)};
             if (m_dna_rx_stop || m_interrupt) break;
             if (!valid) {
                 {

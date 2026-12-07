@@ -84,6 +84,13 @@ struct Params {
     uint256 hashGenesisBlock;
     /** Require a valid BTCN2 V4 RandomX capacity ticket on every non-genesis block. */
     bool enforce_dna_capacity_ticket{false};
+    bool allow_dna_capacity_v2_lab{false}; // Regtest only; deliberately no mainnet deployment.
+    // Height-gated ticket V3 deployment. Negative means disabled on this network.
+    int dna_capacity_v3_height{-1};
+    bool CapacityV3Active(int height) const
+    {
+        return dna_capacity_v3_height >= 0 && height >= dna_capacity_v3_height;
+    }
     int nSubsidyHalvingInterval;
     /**
      * Hashes of blocks that

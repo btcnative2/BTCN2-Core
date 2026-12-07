@@ -2367,6 +2367,7 @@ static RPCHelpMan dnacapacitymine()
             {RPCResult::Type::NUM, "rx_attempts", "Actually tested RandomX ticket candidates"},
             {RPCResult::Type::NUM, "rx_tickets_found", "Successful tickets generated"},
             {RPCResult::Type::NUM, "sha_capacity_per_ticket", "Maximum distinct SHA headers granted by one ticket"},
+            {RPCResult::Type::NUM, "ticket_version", /*optional=*/true, "Ticket format; 2/3 are laboratory regtest only"},
             {RPCResult::Type::NUM, "sha_subsidy_sats", /*optional=*/true, "SHA issuance subsidy before fees when mined"},
             {RPCResult::Type::NUM, "next_rx_nonce", "First untried RX nonce for the next RPC call"},
             {RPCResult::Type::STR_HEX, "block_hex", /*optional=*/true, "Serialized ticketed block candidate when work_only=true"},
@@ -2424,7 +2425,16 @@ static RPCHelpMan dnacapacitymine()
                 }
                 height = tip->nHeight + 1;
             }
-            const auto job{dna::RXCapacityJobId(block)};
+            const uint8_t ticket_version{static_cast<uint8_t>((chainman.GetConsensus().allow_dna_capacity_v2_lab || chainman.GetConsensus().CapacityV3Active(height)) ? 3 : 1)};
+            const UniValue sha_capacity{UniValue::VNUM, ticket_version == 1 ?
+                std::to_string(dna::CAPACITY_SHA_HEADERS_PER_TICKET) : std::string{"295147905179352825856"}};
+            if (ticket_version == 3) {
+                if (!work_only) throw JSONRPCError(RPC_INVALID_PARAMETER, "ASIC ticket V3 requires work_only=true");
+                CMutableTransaction coinbase{*block.vtx[0]};
+                coinbase.vin[0].scriptSig << std::vector<unsigned char>(10, 0);
+                block.vtx[0] = MakeTransactionRef(std::move(coinbase));
+            }
+            const auto job{dna::RXCapacityJobId(block, ticket_version)};
             const auto target{dna::RXCapacityRegtestTarget()};
             dna::RXCapacityVerifier verifier{block.hashPrevBlock};
             if (!job || !target || !verifier.Ready()) {
@@ -2449,10 +2459,10 @@ static RPCHelpMan dnacapacitymine()
                 ++tickets_found;
 
                 CMutableTransaction coinbase{*block.vtx[0]};
-                coinbase.vout.emplace_back(0, dna::BuildRXCapacityTicketScript({rx_nonce}));
+                coinbase.vout.emplace_back(0, dna::BuildRXCapacityTicketScript({rx_nonce, ticket_version, time_start}));
                 block.vtx[0] = MakeTransactionRef(std::move(coinbase));
                 block.hashMerkleRoot = BlockMerkleRoot(block);
-                if (dna::RXCapacityJobId(block) != job) {
+                if (dna::RXCapacityJobId(block, ticket_version) != job) {
                     throw JSONRPCError(RPC_INTERNAL_ERROR, "V4 ticket changed the template commitment");
                 }
 
@@ -2476,7 +2486,8 @@ static RPCHelpMan dnacapacitymine()
                     result.pushKV("rx_attempts", rx_attempts);
                     result.pushKV("rx_tickets_found", tickets_found);
                     result.pushKV("sha_attempts", uint64_t{0});
-                    result.pushKV("sha_capacity_per_ticket", dna::CAPACITY_SHA_HEADERS_PER_TICKET);
+                    result.pushKV("sha_capacity_per_ticket", sha_capacity);
+                    result.pushKV("ticket_version", ticket_version);
                     result.pushKV("next_rx_nonce", rx_nonce + 1);
                     result.pushKV("ticket_nonce", rx_nonce);
                     result.pushKV("work_job_id", job->GetHex());
@@ -2525,7 +2536,8 @@ static RPCHelpMan dnacapacitymine()
                 result.pushKV("rx_attempts", rx_attempts);
                 result.pushKV("rx_tickets_found", tickets_found);
                 result.pushKV("next_rx_nonce", static_cast<uint64_t>(rx_start) + rx_attempts);
-                result.pushKV("sha_capacity_per_ticket", dna::CAPACITY_SHA_HEADERS_PER_TICKET);
+                result.pushKV("sha_capacity_per_ticket", sha_capacity);
+                result.pushKV("ticket_version", ticket_version);
                 result.pushKV("randomx_blocks_created", 0);
                 return result;
             }
@@ -2567,7 +2579,8 @@ static RPCHelpMan dnacapacitymine()
             result.pushKV("next_rx_nonce", static_cast<uint64_t>(rx_start) + rx_attempts);
             result.pushKV("rx_digest_be", HexStr(digest));
             result.pushKV("rx_target_be", HexStr(*target));
-            result.pushKV("sha_capacity_per_ticket", dna::CAPACITY_SHA_HEADERS_PER_TICKET);
+            result.pushKV("sha_capacity_per_ticket", sha_capacity);
+            result.pushKV("ticket_version", ticket_version);
             result.pushKV("sha_subsidy_sats", GetBlockSubsidy(height, chainman.GetConsensus()));
             result.pushKV("coinbase_sats", accepted->vtx[0]->GetValueOut());
             result.pushKV("randomx_blocks_created", 0);

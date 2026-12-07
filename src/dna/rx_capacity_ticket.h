@@ -5,6 +5,7 @@
 #define BITCOIN_DNA_RX_CAPACITY_TICKET_H
 
 #include <dna/rx.h>
+#include <consensus/params.h>
 #include <primitives/block.h>
 #include <script/script.h>
 
@@ -21,9 +22,14 @@ namespace dna {
 // Different templates or parents require a new RandomX ticket.
 constexpr uint32_t CAPACITY_TIME_SLOTS{16};
 constexpr uint64_t CAPACITY_SHA_HEADERS_PER_TICKET{uint64_t{CAPACITY_TIME_SLOTS} << 32};
+// Laboratory format only: 16 version bits, 16 extranonce bits, 32 nonce bits.
+// 2^64 must not be represented in uint64_t. No mainnet activation is defined.
+constexpr uint32_t CAPACITY_V2_VERSION_MASK{0x1fffe000};
 
 struct RXCapacityTicket {
     uint64_t nonce{0};
+    uint8_t version{1};
+    uint32_t time_base{0}; // Format 3 laboratory only; inclusive 16-second window.
 };
 
 /** Coinbase marker must be the final, zero-value output. */
@@ -35,8 +41,10 @@ std::optional<RXCapacityTicket> ReadRXCapacityTicket(const CBlock& block);
  * inputs, outputs, witness, ordered transactions, parent, version, nBits and
  * a 16-second nTime bucket. Excludes only the SHA nonce and ticket output.
  * For a candidate without a ticket, the entire coinbase is included.
+ * Laboratory version 2 instead commits exact nTime and normalizes the fixed
+ * version mask and two bytes in the final canonical ten-byte scriptSig push.
  */
-std::optional<uint256> RXCapacityJobId(const CBlock& block);
+std::optional<uint256> RXCapacityJobId(const CBlock& block, uint8_t version = 1);
 
 /** One RandomX light VM per parent; miners may test many ticket nonces. */
 class RXCapacityVerifier final {
@@ -57,7 +65,9 @@ private:
 };
 
 std::optional<RXTarget> RXCapacityRegtestTarget();
-bool CheckRXCapacityBlock(const CBlock& block);
+// Contextual version policy is checked separately using the actual chain height.
+bool CheckRXCapacityVersion(const CBlock& block, const Consensus::Params& params, int height);
+bool CheckRXCapacityBlock(const CBlock& block, bool allow_v2 = false);
 
 } // namespace dna
 

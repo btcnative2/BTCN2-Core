@@ -46,6 +46,7 @@ void ReadRegTestArgs(const ArgsManager& args, CChainParams::RegTestOptions& opti
     if (auto value = args.GetBoolArg("-fastprune")) options.fastprune = *value;
     options.dna_private_testnet = args.GetBoolArg("-dnaprivatetestnet", false);
     options.enforce_dna_capacity_ticket = args.GetBoolArg("-dnarequirecapacityticket", false);
+    options.allow_dna_capacity_v2_lab = args.GetBoolArg("-dnaasiclab", false);
     if (HasTestOption(args, "bip94")) options.enforce_bip94 = true;
 
     for (const std::string& arg : args.GetArgs("-testactivationheight")) {

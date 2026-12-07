@@ -137,6 +137,9 @@ BTCN2 Core is distributed under the [MIT license](../COPYING). Bitcoin Core, Sat
 
 - [Release privacy baseline](v4.1/BTCN2_RELEASE_PRIVACY.md)
 - [Explorer maintenance notes](v4.1/BTCN2_EXPLORER_UPDATE_20261205.md)
+- [Experimental Stratum submit/job cancellation fix](v4.1/BTCN2_STRATUM_SUBMIT_FIX_20261205.md)
 - [Previous sync/Tor release notes](v4.1/BTCN2_V41_UPDATE_20261205.md)
 - [Windows Unicode paths](v4.1/BTCN2_WINDOWS_UNICODE.md)
 - [Dynamic checkpoints and background validation](v4.1/BTCN2_V41_DYNAMIC_CHECKPOINT.md)
+
+- [Experimental per-miner solo Stratum](v4.1/BTCN2_SOLO_STRATUM.md)

@@ -145,6 +145,7 @@ public:
         bool enforce_bip94{false};
         bool dna_private_testnet{false};
         bool enforce_dna_capacity_ticket{false};
+        bool allow_dna_capacity_v2_lab{false};
     };
 
     static std::unique_ptr<const CChainParams> RegTest(const RegTestOptions& options);

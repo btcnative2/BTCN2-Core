@@ -23,6 +23,13 @@ BOOST_AUTO_TEST_CASE(dna_v4_capacity_ticket_network_activation)
     v4_args.ForceSetArg("-dnarequirecapacityticket", "1");
     const auto v4_regtest = CreateChainParams(v4_args, ChainType::REGTEST);
 
+    v4_args.ForceSetArg("-dnaasiclab", "1");
+    const auto lab = CreateChainParams(v4_args, ChainType::REGTEST);
+    const auto main_with_lab_arg = CreateChainParams(v4_args, ChainType::MAIN);
+    BOOST_CHECK(lab->GetConsensus().allow_dna_capacity_v2_lab);
+    BOOST_CHECK(!main_with_lab_arg->GetConsensus().allow_dna_capacity_v2_lab);
+    BOOST_CHECK(!main->GetConsensus().allow_dna_capacity_v2_lab);
+    BOOST_CHECK(!v4_regtest->GetConsensus().allow_dna_capacity_v2_lab);
     BOOST_CHECK(main->GetConsensus().enforce_dna_capacity_ticket);
     BOOST_CHECK(!ordinary_regtest->GetConsensus().enforce_dna_capacity_ticket);
     BOOST_CHECK(v4_regtest->GetConsensus().enforce_dna_capacity_ticket);

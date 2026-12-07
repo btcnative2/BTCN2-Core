@@ -54,19 +54,27 @@ std::optional<RXCapacityTicket> Decode(const CScript& script)
     std::vector<unsigned char> bytes;
     if (!script.GetOp(it, op) || op != OP_RETURN ||
         !script.GetOp(it, op, bytes) || it != script.end() ||
-        bytes.size() != PAYLOAD_SIZE || bytes[MARKER.size()] != VERSION ||
+        bytes.size() < MARKER.size() + 1 ||
+        (bytes[MARKER.size()] < VERSION || bytes[MARKER.size()] > 3) ||
+        bytes.size() != PAYLOAD_SIZE + (bytes[MARKER.size()] == 3 ? sizeof(uint32_t) : 0) ||
         !std::equal(MARKER.begin(), MARKER.end(), bytes.begin())) return std::nullopt;
-    return RXCapacityTicket{ReadLE64(bytes.data() + MARKER.size() + 1)};
+    return RXCapacityTicket{ReadLE64(bytes.data() + MARKER.size() + 1), bytes[MARKER.size()],
+        bytes[MARKER.size()] == 3 ? ReadLE32(bytes.data() + PAYLOAD_SIZE) : 0};
 }
 } // namespace
 
 CScript BuildRXCapacityTicketScript(const RXCapacityTicket& ticket)
 {
     std::vector<unsigned char> bytes(MARKER.begin(), MARKER.end());
-    bytes.push_back(VERSION);
+    bytes.push_back(ticket.version);
     std::array<uint8_t, 8> nonce{};
     WriteLE64(nonce.data(), ticket.nonce);
     bytes.insert(bytes.end(), nonce.begin(), nonce.end());
+    if (ticket.version == 3) {
+        std::array<uint8_t, 4> time_base{};
+        WriteLE32(time_base.data(), ticket.time_base);
+        bytes.insert(bytes.end(), time_base.begin(), time_base.end());
+    }
     return CScript{} << OP_RETURN << bytes;
 }
 
@@ -84,20 +92,47 @@ std::optional<RXCapacityTicket> ReadRXCapacityTicket(const CBlock& block)
     return ticket;
 }
 
-std::optional<uint256> RXCapacityJobId(const CBlock& block)
+std::optional<uint256> RXCapacityJobId(const CBlock& block, uint8_t version)
 {
+    if (version < 1 || version > 3) return std::nullopt;
     if (block.vtx.empty() || !block.vtx[0] || !block.vtx[0]->IsCoinBase()) return std::nullopt;
     CMutableTransaction coinbase{*block.vtx[0]};
+    std::optional<RXCapacityTicket> ticket;
     if (!coinbase.vout.empty() && HasCapacityMarker(coinbase.vout.back().scriptPubKey)) {
-        if (!ReadRXCapacityTicket(block)) return std::nullopt;
+        ticket = ReadRXCapacityTicket(block);
+        if (!ticket || ticket->version != version) return std::nullopt;
         coinbase.vout.pop_back();
     }
     if (coinbase.vout.empty()) return std::nullopt;
 
+    const uint32_t time_base{version == 3 && ticket ? ticket->time_base : block.nTime};
+    if (version == 3 && (block.nTime < time_base || block.nTime - time_base >= CAPACITY_TIME_SLOTS)) return std::nullopt;
+
+    if (version >= 2) {
+        // Only the last two bytes of a canonical final ten-byte push may change.
+        // The eight-byte prefix, height, payout outputs and witness stay committed.
+        auto& script{coinbase.vin[0].scriptSig};
+        const CScript& view{script};
+        auto it{view.begin()};
+        size_t last{0};
+        opcodetype opcode;
+        std::vector<unsigned char> data;
+        while (it != view.end()) {
+            last = it - view.begin();
+            if (!script.GetOp(it, opcode, data)) return std::nullopt;
+        }
+        if (script.size() < 11 || last != script.size() - 11 || script[last] != 10) return std::nullopt;
+        script[script.size() - 2] = 0;
+        script[script.size() - 1] = 0;
+    }
+
     HashWriter writer;
-    writer << std::string{"BTCN2/RX/CAPACITY/JOB/V1"}
-           << block.hashPrevBlock << block.nVersion << block.nBits
-           << (block.nTime & ~(CAPACITY_TIME_SLOTS - 1))
+    writer << std::string{version == 1 ? "BTCN2/RX/CAPACITY/JOB/V1" :
+                         version == 2 ? "BTCN2/RX/CAPACITY/JOB/V2-LAB" : "BTCN2/RX/CAPACITY/JOB/V3-LAB"}
+           << block.hashPrevBlock
+           << (version == 1 ? block.nVersion : static_cast<int32_t>(static_cast<uint32_t>(block.nVersion) & ~CAPACITY_V2_VERSION_MASK))
+           << block.nBits
+           << (version == 1 ? (block.nTime & ~(CAPACITY_TIME_SLOTS - 1)) : time_base)
            << uint64_t{block.vtx.size()} << TX_WITH_WITNESS(coinbase);
     for (size_t i{1}; i < block.vtx.size(); ++i) {
         if (!block.vtx[i]) return std::nullopt;
@@ -146,12 +181,20 @@ std::optional<RXTarget> RXCapacityRegtestTarget()
     return RXDifficultyOneTarget(/*reference_hashrate=*/1);
 }
 
-bool CheckRXCapacityBlock(const CBlock& block)
+bool CheckRXCapacityVersion(const CBlock& block, const Consensus::Params& params, int height)
+{
+    const auto ticket{ReadRXCapacityTicket(block)};
+    if (!ticket) return false;
+    if (params.allow_dna_capacity_v2_lab) return ticket->version >= 1 && ticket->version <= 3;
+    return ticket->version == (params.CapacityV3Active(height) ? 3 : 1);
+}
+
+bool CheckRXCapacityBlock(const CBlock& block, bool allow_v2)
 {
     bool mutated{false};
     if (BlockMerkleRoot(block, &mutated) != block.hashMerkleRoot || mutated) return false;
     const auto ticket{ReadRXCapacityTicket(block)};
-    const auto job{RXCapacityJobId(block)};
+    const auto job{RXCapacityJobId(block, ticket && ticket->version >= 2 && allow_v2 ? ticket->version : 1)};
     const auto target{RXCapacityRegtestTarget()};
     if (!ticket || !job || !target) return false;
     RXCapacityVerifier verifier{block.hashPrevBlock};

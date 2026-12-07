@@ -86,6 +86,7 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         consensus.enforce_dna_capacity_ticket = true;
+        consensus.dna_capacity_v3_height = 18924;
         consensus.nSubsidyHalvingInterval = 210000;
         // Independent BTC Native2 chain. Start standard Bitcoin script rules at genesis.
         consensus.BIP34Height = 1;
@@ -496,6 +497,7 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         consensus.enforce_dna_capacity_ticket = opts.enforce_dna_capacity_ticket;
+        consensus.allow_dna_capacity_v2_lab = opts.allow_dna_capacity_v2_lab;
         consensus.nSubsidyHalvingInterval = dna_private ? 210000 : 150;
         consensus.BIP34Height = 1; // Always active unless overridden
         consensus.BIP34Hash = uint256();

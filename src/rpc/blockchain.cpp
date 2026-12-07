@@ -1356,6 +1356,7 @@ RPCHelpMan getblockchaininfo()
                 {RPCResult::Type::NUM, "randomx_background_remaining", "Active-chain blocks not yet covered by the contiguous independent background audit; may already have foreground validation"},
                 {RPCResult::Type::BOOL, "randomx_background_required", "Checkpoint mode is configured and historical RandomX requires an independent audit; does not guarantee the audit thread is running"},
                 {RPCResult::Type::BOOL, "initialblockdownload", "(debug information) estimate of whether this node is in Initial Block Download mode"},
+                {RPCResult::Type::BOOL, "asic_ticket_lab", "Regtest-only experimental ASIC ticket format enabled"},
                 {RPCResult::Type::NUM, "randomx_background_height", "Checkpoint history independently checked by the background RandomX verifier; 0 if no progress"},
                 {RPCResult::Type::NUM, "randomx_header_checkpoint_height", "Provisional best-header checkpoint for this session, or -1 if not established"},
                 {RPCResult::Type::STR_HEX, "chainwork", "total amount of work in active chain, in hexadecimal"},
@@ -1402,6 +1403,9 @@ RPCHelpMan getblockchaininfo()
     obj.pushKV("randomx_background_remaining", std::max(0, height - chainman.DnaBackgroundRandomXHeight()));
     obj.pushKV("randomx_background_required", chainman.DnaBackgroundRandomXRequired());
     obj.pushKV("initialblockdownload", chainman.IsInitialBlockDownload());
+    obj.pushKV("asic_ticket_lab", chainman.GetConsensus().allow_dna_capacity_v2_lab);
+    obj.pushKV("capacity_v3_activation_height", chainman.GetConsensus().dna_capacity_v3_height);
+    obj.pushKV("capacity_ticket_version_next", (chainman.GetConsensus().allow_dna_capacity_v2_lab || chainman.GetConsensus().CapacityV3Active(height + 1)) ? 3 : 1);
     obj.pushKV("randomx_background_height", chainman.DnaBackgroundRandomXHeight());
     obj.pushKV("randomx_header_checkpoint_height", chainman.DnaHeaderCheckpointHeight());
     obj.pushKV("chainwork", tip.nChainWork.GetHex());
