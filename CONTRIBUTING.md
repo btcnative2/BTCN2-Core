@@ -1,15 +1,15 @@
-# Contributing to BTCN2 Core V4.1
+# Contributing to BTCN2 Core V4.2
 
-BTCN2 Core V4.1 is a Bitcoin Core-derived project focused on one blockchain, unchanged mainnet consensus, and decentralized peer discovery. Contributions are welcome for code, tests, documentation, translations, packaging, and independent network testing.
+BTCN2 Core V4.2 is an independent, Bitcoin Core-derived project focused on one existing mainnet, Capacity Ticket V3, SHA-256d mining, RandomX verification, and decentralized peer discovery. Contributions are welcome for code, tests, documentation, translations, packaging, and independent network testing.
 
 Use the [BTCN2 Core repository](https://github.com/btcnative2/BTCN2-Core) for project-specific changes. Do not include wallets, blockchain data, `peers.dat`, logs, credentials, private keys, build caches, or personal machine/network details in commits, issues, pull requests, or release assets.
 
 ## Before starting
 
-- Read the [README](README.md) and the relevant V4.1 documentation under [`doc/v4.1`](doc/v4.1).
-- Create a separate build directory and a separate data directory. Never use an active V4 mainnet wallet or blockchain directory for tests.
-- Keep the consensus fingerprint unchanged unless a separately approved consensus project explicitly says otherwise.
-- For network work, understand [Network Discovery](doc/v4.1/BTCN2_NETWORK_DISCOVERY.md), [Peer Exchange](doc/v4.1/BTCN2_PEER_EXCHANGE.md), and [Bootstrap Invite V1](doc/v4.1/BTCN2_BOOTSTRAP_INVITE_V1.md).
+- Read the [README](README.md), the [V4.2 documentation index](doc/README.md), and the [V4.2 verification status](doc/v4.2/BTCN2_V42_VERIFICATION_STATUS.md).
+- Create a separate build directory and a separate data directory. Never use an active V4.2 mainnet wallet or blockchain directory for tests.
+- Treat the V4.2 mainnet activation at height 18,924 as an established consensus boundary. Any further consensus change requires a separately approved proposal.
+- For network work, understand [Network Discovery](doc/v4.1/BTCN2_NETWORK_DISCOVERY.md), [Peer Exchange](doc/v4.1/BTCN2_PEER_EXCHANGE.md), and [Bootstrap Invite V1](doc/v4.1/BTCN2_BOOTSTRAP_INVITE_V1.md). These V4.1 documents are retained historical references.
 - Do not add developer-owned bootstrap servers, personal IP addresses, personal hostnames, Tailscale identifiers, credentials, or hidden endpoints to source or tests.
 
 ## Report a bug or propose a change
@@ -57,13 +57,13 @@ When changing discovery, test restart recovery, malformed invites, wrong network
 For Windows source builds, install Visual Studio 2022 C++ build tools, CMake 3.22+, and vcpkg. Set `VCPKG_ROOT` and use an isolated build directory:
 
 ```powershell
-cmake --preset vs2022-static -B build-v41
-cmake --build build-v41 --config Release --target btcnative2d bitcoin-cli bitcoin-wallet btcnative2-qt
+cmake --preset vs2022-static -B build-v42
+cmake --build build-v42 --config Release --target btcnative2d bitcoin-cli bitcoin-wallet btcnative2-qt
 ```
 
 Use the project test guides for [unit tests](src/test/README.md) and [functional tests](test/README.md). At minimum, run the tests relevant to the changed subsystem. Discovery or consensus-adjacent changes should also run the focused Bootstrap Invite/LAN tests and the applicable regtest topology tests.
 
-Follow the [release privacy baseline](doc/v4.1/BTCN2_RELEASE_PRIVACY.md) for identity, metadata, nested payloads and publication checks. Keep detailed audit evidence outside the repository.
+Follow the [release privacy baseline](doc/v4.1/BTCN2_RELEASE_PRIVACY.md) for identity, metadata, nested payloads and publication checks. Keep detailed audit evidence outside the repository. Read the [V4.2 ASIC guide](doc/v4.2/BTCN2_V42_ASIC_MINING_GUIDE.md) before changing the standalone Stratum V3 bridge.
 
 Before submitting a release-related change, verify:
 
@@ -72,7 +72,7 @@ Before submitting a release-related change, verify:
 - no PDB, build cache, runtime data, or old release binary in the package;
 - all packaged dependencies are present;
 - SHA-256 manifests are regenerated when artifacts change;
-- the Qt wallet and Mining Studio use the same Core network data rather than separate peer managers.
+- the Qt wallet and Stratum V3 bridge use the same Core network data rather than separate consensus or peer managers.
 
 Do not claim IPv4, IPv6, NAT, CGNAT, Internet discovery, clean-Windows, or soak-test success without evidence from that environment. Record unavailable environments as pending or blocked.
 
