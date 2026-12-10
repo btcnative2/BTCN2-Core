@@ -844,6 +844,12 @@ int GuiMain(int argc, char* argv[])
     // Qt defaults to provisional history with a background audit. Apply after
     // configuration loading so explicit CLI/config/settings opt-outs still win.
     gArgs.SoftSetBoolArg("-dnadynamiccapacitycheckpoint", true);
+    // The packaged Web backend reads this node through cookie-authenticated loopback RPC.
+    if (QFileInfo(QCoreApplication::applicationDirPath() + QStringLiteral("/Web/BTCN2-Web.exe")).isFile()) {
+        gArgs.SoftSetBoolArg("-server", true);
+        gArgs.SoftSetArg("-rpcbind", "127.0.0.1");
+        gArgs.SoftSetArg("-rpcallowip", "127.0.0.1");
+    }
 #ifdef ENABLE_WALLET
     // Parse URIs on command line
     PaymentServer::ipcParseCommandLine(argc, argv);

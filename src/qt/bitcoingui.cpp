@@ -36,6 +36,7 @@
 
 #include <chain.h>
 #include <chainparams.h>
+#include <chainparamsbase.h>
 #include <common/args.h>
 #include <common/system.h>
 #include <interfaces/handler.h>
@@ -49,10 +50,14 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QCoreApplication>
 #include <QComboBox>
 #include <QCursor>
 #include <QDateTime>
+#include <QDesktopServices>
+#include <QDir>
 #include <QDragEnterEvent>
+#include <QFileInfo>
 #include <QInputDialog>
 #include <QKeySequence>
 #include <QListWidget>
@@ -61,6 +66,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QProgressDialog>
+#include <QProcess>
 #include <QScreen>
 #include <QSettings>
 #include <QShortcut>
@@ -70,6 +76,7 @@
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <QToolBar>
+#include <QUrl>
 #include <QUrlQuery>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -373,6 +380,25 @@ void BitcoinGUI::createActions()
         explorerPage->raise();
         explorerPage->activateWindow();
     });
+    webAction = new QAction(platformStyle->SingleColorIcon(":/icons/connect_4"), tr("BTCN2 Web"), this);
+    webAction->setStatusTip(tr("Open BTCN2 Web in the default browser"));
+    connect(webAction, &QAction::triggered, this, [this] {
+        const QDir web_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/Web"));
+        const QString launcher = web_dir.filePath(QStringLiteral("BTCN2-Web.exe"));
+        if (QFileInfo(launcher).isFile()) {
+            const fs::path cookie = gArgs.GetPathArg("-rpccookiefile", ".cookie");
+            QStringList arguments{QStringLiteral("--from-qt"), QStringLiteral("--rpc-port"),
+                                  QString::number(gArgs.GetIntArg("-rpcport", BaseParams().RPCPort()))};
+            if (!cookie.empty()) {
+                arguments << QStringLiteral("--cookie-file")
+                          << GUIUtil::PathToQString(AbsPathForConfigVal(gArgs, cookie));
+            }
+            if (QProcess::startDetached(launcher, arguments, web_dir.absolutePath())) return;
+        }
+        QMessageBox::information(this, tr("BTCN2 Web"),
+                                 tr("The local Web launcher is unavailable. Opening Public Mode; live data requires an HTTPS gateway."));
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://btcnative2.github.io/BTCN2-Web/")));
+    });
 
     usedSendingAddressesAction = new QAction(tr("&Sending addresses"), this);
     usedSendingAddressesAction->setStatusTip(tr("Show the list of used sending addresses and labels"));
@@ -649,6 +675,7 @@ void BitcoinGUI::createToolBars()
         toolbar->addAction(sendCoinsAction);
         toolbar->addAction(receiveCoinsAction);
         toolbar->addAction(historyAction);
+        toolbar->addAction(webAction);
         overviewAction->setChecked(true);
 
 #ifdef ENABLE_WALLET
@@ -1345,6 +1372,7 @@ void BitcoinGUI::changeEvent(QEvent *e)
         sendCoinsAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/send")));
         receiveCoinsAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/receiving_addresses")));
         historyAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/history")));
+        webAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/connect_4")));
     }
 
     QMainWindow::changeEvent(e);
