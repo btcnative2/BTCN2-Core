@@ -57,6 +57,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QDragEnterEvent>
+#include <QFile>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QKeySequence>
@@ -383,7 +384,12 @@ void BitcoinGUI::createActions()
     webAction = new QAction(platformStyle->SingleColorIcon(":/icons/connect_4"), tr("BTCN2 Web"), this);
     webAction->setStatusTip(tr("Open BTCN2 Web in the default browser"));
     connect(webAction, &QAction::triggered, this, [this] {
-        const QDir web_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/Web"));
+        QDir web_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/Web"));
+#ifdef BTCN2_EMBEDDED_WEB
+        if (QFile::exists(QStringLiteral(":/btcn2/web/BTCN2-Web.exe"))) {
+            web_dir = QDir(GUIUtil::PathToQString(gArgs.GetDataDirNet()) + QStringLiteral("/Web/0.8.9"));
+        }
+#endif
         const QString launcher = web_dir.filePath(QStringLiteral("BTCN2-Web.exe"));
         if (QFileInfo(launcher).isFile()) {
             const fs::path cookie = gArgs.GetPathArg("-rpccookiefile", ".cookie");

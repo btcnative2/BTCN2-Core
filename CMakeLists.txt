@@ -104,6 +104,7 @@ option(BUILD_DAEMON "Build bitcoind executable." ON)
 option(BUILD_GUI "Build bitcoin-qt executable." OFF)
 option(BUILD_CLI "Build bitcoin-cli executable." ON)
 set(BTCN2_EMBED_TOR_DIR "" CACHE PATH "Directory containing tor.exe and data/geoip files to embed in bitcoin-qt.")
+set(BTCN2_EMBED_WEB_DIR "" CACHE PATH "Directory containing BTCN2-Web.exe and _internal to embed in bitcoin-qt.")
 
 option(BUILD_TESTS "Build test_bitcoin and other unit test executables." ON)
 option(ENABLE_DNA_RANDOMX "Build the BTCN2 RandomX capacity-ticket consensus verifier." ON)

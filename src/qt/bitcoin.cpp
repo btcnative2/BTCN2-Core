@@ -52,6 +52,8 @@
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
+#include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 #include <QLatin1String>
 #include <QLibraryInfo>
@@ -844,8 +846,48 @@ int GuiMain(int argc, char* argv[])
     // Qt defaults to provisional history with a background audit. Apply after
     // configuration loading so explicit CLI/config/settings opt-outs still win.
     gArgs.SoftSetBoolArg("-dnadynamiccapacitycheckpoint", true);
+#ifdef BTCN2_EMBEDDED_WEB
+    // Extract on startup so the standalone Web runtime follows the selected datadir.
+    const QString web_dir = GUIUtil::PathToQString(gArgs.GetDataDirNet()) + QStringLiteral("/Web/0.8.9");
+    QString web_error;
+    QDirIterator web_files(QStringLiteral(":/btcn2/web"), QDir::Files, QDirIterator::Subdirectories);
+    while (web_files.hasNext()) {
+        const QString resource = web_files.next();
+        const QString destination = web_dir + resource.mid(QStringLiteral(":/btcn2/web").size());
+        if (!QDir().mkpath(QFileInfo(destination).absolutePath())) {
+            web_error = QObject::tr("Cannot create directory: %1").arg(QFileInfo(destination).absolutePath());
+            break;
+        }
+        QFile input(resource);
+        if (!input.open(QIODevice::ReadOnly)) {
+            web_error = resource + QStringLiteral(": ") + input.errorString();
+            break;
+        }
+        const QByteArray data = input.readAll();
+        QFile current(destination);
+        if (current.open(QIODevice::ReadOnly) && current.size() == data.size() &&
+            QCryptographicHash::hash(current.readAll(), QCryptographicHash::Sha256) ==
+                QCryptographicHash::hash(data, QCryptographicHash::Sha256)) continue;
+        current.close();
+        QSaveFile output(destination);
+        if (!output.open(QIODevice::WriteOnly) || output.write(data) != data.size() || !output.commit()) {
+            web_error = destination + QStringLiteral(": ") + output.errorString();
+            break;
+        }
+    }
+    if (web_error.isEmpty() && !QFileInfo::exists(web_dir + QStringLiteral("/BTCN2-Web.exe"))) {
+        web_error = QObject::tr("Embedded Web launcher is missing.");
+    }
+    if (!web_error.isEmpty()) {
+        QMessageBox::warning(nullptr, CLIENT_NAME, QObject::tr("Cannot extract the embedded Web runtime.\n%1").arg(web_error));
+    }
+#endif
     // The packaged Web backend reads this node through cookie-authenticated loopback RPC.
-    if (QFileInfo(QCoreApplication::applicationDirPath() + QStringLiteral("/Web/BTCN2-Web.exe")).isFile()) {
+    if (QFileInfo(QCoreApplication::applicationDirPath() + QStringLiteral("/Web/BTCN2-Web.exe")).isFile()
+#ifdef BTCN2_EMBEDDED_WEB
+        || QFile::exists(QStringLiteral(":/btcn2/web/BTCN2-Web.exe"))
+#endif
+    ) {
         gArgs.SoftSetBoolArg("-server", true);
         gArgs.SoftSetArg("-rpcbind", "127.0.0.1");
         gArgs.SoftSetArg("-rpcallowip", "127.0.0.1");
