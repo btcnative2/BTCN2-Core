@@ -60,6 +60,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeySequence>
 #include <QListWidget>
 #include <QMenu>
@@ -68,6 +70,7 @@
 #include <QMimeData>
 #include <QProgressDialog>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QScreen>
 #include <QSettings>
 #include <QShortcut>
@@ -79,6 +82,7 @@
 #include <QToolBar>
 #include <QUrl>
 #include <QUrlQuery>
+#include <QVersionNumber>
 #include <QVBoxLayout>
 #include <QWindow>
 #ifdef Q_OS_WIN
@@ -387,7 +391,20 @@ void BitcoinGUI::createActions()
         QDir web_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/Web"));
 #ifdef BTCN2_EMBEDDED_WEB
         if (QFile::exists(QStringLiteral(":/btcn2/web/BTCN2-Web.exe"))) {
-            web_dir = QDir(GUIUtil::PathToQString(gArgs.GetDataDirNet()) + QStringLiteral("/Web/0.8.9"));
+            const QDir root(GUIUtil::PathToQString(gArgs.GetDataDirNet()) + QStringLiteral("/Web"));
+            web_dir = QDir(root.filePath(QStringLiteral("0.8.9")));
+            QFile marker(root.filePath(QStringLiteral("current.json")));
+            if (marker.open(QIODevice::ReadOnly)) {
+                const QString version = QJsonDocument::fromJson(marker.readAll()).object().value(QStringLiteral("version")).toString();
+                if (QRegularExpression(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$")).match(version).hasMatch() &&
+                    QVersionNumber::fromString(version) > QVersionNumber(0, 8, 9)) {
+                    const QDir updated(root.filePath(version));
+                    if (QFileInfo::exists(updated.filePath(QStringLiteral("BTCN2-Web.exe"))) &&
+                        QFileInfo::exists(updated.filePath(QStringLiteral("_internal/public/index.html")))) {
+                        web_dir = updated;
+                    }
+                }
+            }
         }
 #endif
         const QString launcher = web_dir.filePath(QStringLiteral("BTCN2-Web.exe"));

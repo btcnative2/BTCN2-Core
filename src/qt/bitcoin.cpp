@@ -710,6 +710,7 @@ static void SetupUIArgs(ArgsManager& argsman)
     argsman.AddArg("-lang=<lang>", "Set language, for example \"de_DE\" (default: system locale)", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-min", "Start minimized", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-keepnodeonclose=<n>", "Keep the node and peer synchronization running when the main window is closed; use the system tray Exit action to stop the node", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
+    argsman.AddArg("-autowebupdate=<n>", "Check GitHub for a complete BTCN2 Web runtime when Qt starts (default: 1)", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-nonmodal-sync=<n>", "Keep the wallet UI interactive while the node is synchronizing in the background", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-resetguisettings", "Reset all settings changed in the GUI", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-splash", strprintf("Show splash screen on startup (default: %u)", DEFAULT_SPLASHSCREEN), ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
@@ -880,6 +881,13 @@ int GuiMain(int argc, char* argv[])
     }
     if (!web_error.isEmpty()) {
         QMessageBox::warning(nullptr, CLIENT_NAME, QObject::tr("Cannot extract the embedded Web runtime.\n%1").arg(web_error));
+    } else if (gArgs.GetBoolArg("-autowebupdate", true) && gArgs.GetBoolArg("-networkactive", true) &&
+               !gArgs.IsArgSet("-proxy") && !gArgs.IsArgSet("-onlynet")) {
+        const QString launcher = web_dir + QStringLiteral("/BTCN2-Web.exe");
+        const QString root = GUIUtil::PathToQString(gArgs.GetDataDirNet()) + QStringLiteral("/Web");
+        QProcess::startDetached(launcher,
+                                {QStringLiteral("--check-update"), QStringLiteral("--web-install-root"), root},
+                                web_dir);
     }
 #endif
     // The packaged Web backend reads this node through cookie-authenticated loopback RPC.
