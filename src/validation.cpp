@@ -2038,6 +2038,18 @@ bool ChainstateManager::IsInitialBlockDownload() const
     return false;
 }
 
+bool ChainstateManager::IsTxRelayReady() const
+{
+    if (!IsInitialBlockDownload()) return true;
+
+    LOCK(cs_main);
+    const CBlockIndex* tip = ActiveChain().Tip();
+    // A stale timestamp alone must not suppress relay after the entire known chain is verified.
+    return !m_blockman.LoadingBlocks() && tip != nullptr && tip->nHeight > 0 &&
+           tip == m_best_header && tip->nChainWork >= MinimumChainWork() &&
+           (!DnaBackgroundRandomXRequired() || DnaBackgroundRandomXHeight() >= tip->nHeight);
+}
+
 void Chainstate::CheckForkWarningConditions()
 {
     AssertLockHeld(cs_main);

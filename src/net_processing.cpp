@@ -1585,6 +1585,13 @@ void PeerManagerImpl::ReattemptInitialBroadcast(CScheduler& scheduler)
         }
     }
 
+    // Retry sooner while a fully synced chain is stalled.
+    if (m_chainman.IsTxRelayReady() && m_chainman.IsInitialBlockDownload()) {
+        const auto delta = 1min + FastRandomContext().randrange<std::chrono::milliseconds>(30s);
+        scheduler.scheduleFromNow([&] { ReattemptInitialBroadcast(scheduler); }, delta);
+        return;
+    }
+
     // Schedule next run for 10-15 minutes in the future.
     // We add randomness on every cycle to avoid the possibility of P2P fingerprinting.
     const auto delta = 10min + FastRandomContext().randrange<std::chrono::milliseconds>(5min);
@@ -1915,8 +1922,8 @@ void PeerManagerImpl::StartScheduledTasks(CScheduler& scheduler)
     static_assert(EXTRA_PEER_CHECK_INTERVAL < STALE_CHECK_INTERVAL, "peer eviction timer should be less than stale tip check timer");
     scheduler.scheduleEvery([this] { this->CheckForStaleTipAndEvictPeers(); }, std::chrono::seconds{EXTRA_PEER_CHECK_INTERVAL});
 
-    // schedule next run for 10-15 minutes in the future
-    const auto delta = 10min + FastRandomContext().randrange<std::chrono::milliseconds>(5min);
+    // Check once soon after startup; subsequent retries use the relay state.
+    const auto delta = 1min + FastRandomContext().randrange<std::chrono::milliseconds>(30s);
     scheduler.scheduleFromNow([&] { ReattemptInitialBroadcast(scheduler); }, delta);
 }
 
@@ -3990,7 +3997,7 @@ void PeerManagerImpl::ProcessMessage(CNode& pfrom, const std::string& msg_type, 
                 const GenTxid gtxid = ToGenTxid(inv);
                 AddKnownTx(*peer, inv.hash);
 
-                if (!m_chainman.IsInitialBlockDownload()) {
+                if (m_chainman.IsTxRelayReady()) {
                     const bool fAlreadyHave{m_txdownloadman.AddTxAnnouncement(pfrom.GetId(), gtxid, current_time)};
                     LogDebug(BCLog::NET, "got inv: %s  %s peer=%d\n", inv.ToString(), fAlreadyHave ? "have" : "new", pfrom.GetId());
                 }
@@ -4263,10 +4270,9 @@ void PeerManagerImpl::ProcessMessage(CNode& pfrom, const std::string& msg_type, 
             return;
         }
 
-        // Stop processing the transaction early if we are still in IBD since we don't
-        // have enough information to validate it yet. Sending unsolicited transactions
-        // is not considered a protocol violation, so don't punish the peer.
-        if (m_chainman.IsInitialBlockDownload()) return;
+        // Ignore transactions until the known chain is fully verified. A stale
+        // timestamp alone need not prevent transaction relay.
+        if (!m_chainman.IsTxRelayReady()) return;
 
         CTransactionRef ptx;
         vRecv >> TX_WITH_WITNESS(ptx);
@@ -5390,9 +5396,8 @@ void PeerManagerImpl::MaybeSendFeefilter(CNode& pto, Peer& peer, std::chrono::mi
 
     CAmount currentFilter = m_mempool.GetMinFee().GetFeePerK();
 
-    if (m_chainman.IsInitialBlockDownload()) {
-        // Received tx-inv messages are discarded when the active
-        // chainstate is in IBD, so tell the peer to not send them.
+    if (!m_chainman.IsTxRelayReady()) {
+        // Received tx-inv messages are discarded before the chain is relay-ready.
         currentFilter = MAX_MONEY;
     } else {
         static const CAmount MAX_FILTER{m_fee_filter_rounder.round(MAX_MONEY)};
