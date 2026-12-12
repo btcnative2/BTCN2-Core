@@ -270,6 +270,8 @@ inline constexpr const char* SENDTXRCNCL{"sendtxrcncl"};
 inline const std::array ALL_NET_MESSAGE_TYPES{std::to_array<std::string>({
     NetMsgType::VERSION,
     NetMsgType::VERACK,
+    "n2cmhello",
+    "n2cmmsg",
     NetMsgType::ADDR,
     NetMsgType::ADDRV2,
     NetMsgType::SENDADDRV2,

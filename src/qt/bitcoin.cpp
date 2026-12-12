@@ -52,6 +52,7 @@
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QLatin1String>
 #include <QLibraryInfo>
@@ -708,6 +709,7 @@ static void SetupUIArgs(ArgsManager& argsman)
     argsman.AddArg("-lang=<lang>", "Set language, for example \"de_DE\" (default: system locale)", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-min", "Start minimized", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-keepnodeonclose=<n>", "Keep the node and peer synchronization running when the main window is closed; use the system tray Exit action to stop the node", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
+    argsman.AddArg("-autowebupdate=<n>", "Check GitHub for a newer BTCN2 Web runtime when opening Web (default: 1)", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-nonmodal-sync=<n>", "Keep the wallet UI interactive while the node is synchronizing in the background", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-resetguisettings", "Reset all settings changed in the GUI", ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
     argsman.AddArg("-splash", strprintf("Show splash screen on startup (default: %u)", DEFAULT_SPLASHSCREEN), ArgsManager::ALLOW_ANY, OptionsCategory::GUI);
@@ -844,6 +846,16 @@ int GuiMain(int argc, char* argv[])
     // Qt defaults to provisional history with a background audit. Apply after
     // configuration loading so explicit CLI/config/settings opt-outs still win.
     gArgs.SoftSetBoolArg("-dnadynamiccapacitycheckpoint", true);
+    // The packaged Web backend reads this node through cookie-authenticated loopback RPC.
+    if (QFileInfo(QCoreApplication::applicationDirPath() + QStringLiteral("/Web/BTCN2-Web.exe")).isFile()
+#ifdef BTCN2_EMBEDDED_WEB
+        || QFile::exists(QStringLiteral(":/btcn2/web/BTCN2-Web.exe"))
+#endif
+    ) {
+        gArgs.SoftSetBoolArg("-server", true);
+        gArgs.SoftSetArg("-rpcbind", "127.0.0.1");
+        gArgs.SoftSetArg("-rpcallowip", "127.0.0.1");
+    }
 #ifdef ENABLE_WALLET
     // Parse URIs on command line
     PaymentServer::ipcParseCommandLine(argc, argv);

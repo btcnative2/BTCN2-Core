@@ -36,6 +36,7 @@
 
 #include <chain.h>
 #include <chainparams.h>
+#include <chainparamsbase.h>
 #include <common/args.h>
 #include <common/system.h>
 #include <interfaces/handler.h>
@@ -49,11 +50,20 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QCoreApplication>
 #include <QComboBox>
 #include <QCursor>
+#include <QCryptographicHash>
 #include <QDateTime>
+#include <QDesktopServices>
+#include <QDir>
 #include <QDragEnterEvent>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
 #include <QInputDialog>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeySequence>
 #include <QListWidget>
 #include <QMenu>
@@ -61,6 +71,9 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QProgressDialog>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QScreen>
 #include <QSettings>
 #include <QShortcut>
@@ -70,11 +83,72 @@
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <QToolBar>
+#include <QUrl>
 #include <QUrlQuery>
+#include <QVersionNumber>
 #include <QVBoxLayout>
 #include <QWindow>
 #ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+
+#ifdef BTCN2_EMBEDDED_WEB
+namespace {
+const QString EMBEDDED_WEB_VERSION = QStringLiteral("0.9.2");
+const QString EMBEDDED_WEB_PREFIX = QStringLiteral(":/btcn2/web");
+
+QString ExtractEmbeddedWeb(const QDir& root)
+{
+    const QString destination_root = root.filePath(EMBEDDED_WEB_VERSION);
+    QDirIterator files(EMBEDDED_WEB_PREFIX, QDir::Files, QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        const QString resource = files.next();
+        const QString destination = destination_root + resource.mid(EMBEDDED_WEB_PREFIX.size());
+        if (!QDir().mkpath(QFileInfo(destination).absolutePath())) {
+            return QObject::tr("Cannot create Web directory: %1").arg(QFileInfo(destination).absolutePath());
+        }
+        QFile input(resource);
+        if (!input.open(QIODevice::ReadOnly)) return input.errorString();
+        const QByteArray data = input.readAll();
+        if (data.size() != input.size()) return QObject::tr("Cannot read embedded Web file: %1").arg(resource);
+        QFile current(destination);
+        if (current.open(QIODevice::ReadOnly) && current.size() == data.size() &&
+            QCryptographicHash::hash(current.readAll(), QCryptographicHash::Sha256) ==
+                QCryptographicHash::hash(data, QCryptographicHash::Sha256)) continue;
+        current.close();
+        QSaveFile output(destination);
+        if (!output.open(QIODevice::WriteOnly) || output.write(data) != data.size() || !output.commit()) {
+            return QObject::tr("Cannot extract Web file: %1 (%2)").arg(destination, output.errorString());
+        }
+    }
+    if (!QFileInfo::exists(destination_root + QStringLiteral("/BTCN2-Web.exe")) ||
+        !QFileInfo::exists(destination_root + QStringLiteral("/_internal/public/index.html"))) {
+        return QObject::tr("Embedded Web runtime is incomplete.");
+    }
+    return {};
+}
+
+QDir SelectedWebRuntime(const QDir& root)
+{
+    QFile marker(root.filePath(QStringLiteral("current.json")));
+    if (marker.open(QIODevice::ReadOnly)) {
+        const QString version = QJsonDocument::fromJson(marker.readAll()).object().value(QStringLiteral("version")).toString();
+        if (QRegularExpression(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$")).match(version).hasMatch() &&
+            QVersionNumber::fromString(version) > QVersionNumber(0, 9, 2)) {
+            const QDir updated(root.filePath(version));
+            QFile runtime_marker(updated.filePath(QStringLiteral("_internal/version.json")));
+            if (QFileInfo::exists(updated.filePath(QStringLiteral("BTCN2-Web.exe"))) &&
+                QFileInfo::exists(updated.filePath(QStringLiteral("_internal/public/index.html"))) &&
+                runtime_marker.open(QIODevice::ReadOnly)) {
+                const QJsonObject runtime = QJsonDocument::fromJson(runtime_marker.readAll()).object();
+                if (runtime.value(QStringLiteral("version")).toString() == version &&
+                    runtime.value(QStringLiteral("api_version")).toInt() == 1) return updated;
+            }
+        }
+    }
+    return QDir(root.filePath(EMBEDDED_WEB_VERSION));
+}
+} // namespace
 #endif
 
 
@@ -373,6 +447,74 @@ void BitcoinGUI::createActions()
         explorerPage->raise();
         explorerPage->activateWindow();
     });
+    webAction = new QAction(platformStyle->SingleColorIcon(":/icons/connect_4"), tr("BTCN2 Web"), this);
+    webAction->setStatusTip(tr("Open BTCN2 Web in the default browser"));
+    connect(webAction, &QAction::triggered, this, [this] {
+        const auto openWeb = [this](const QDir& web_dir) {
+            const QString launcher = web_dir.filePath(QStringLiteral("BTCN2-Web.exe"));
+            if (!QFileInfo(launcher).isFile()) {
+                QMessageBox::warning(this, tr("BTCN2 Web"), tr("The local Web runtime is missing."));
+                return;
+            }
+            const fs::path cookie = gArgs.GetPathArg("-rpccookiefile", ".cookie");
+            QStringList arguments{QStringLiteral("--from-qt"), QStringLiteral("--rpc-port"),
+                                  QString::number(gArgs.GetIntArg("-rpcport", BaseParams().RPCPort()))};
+            if (!cookie.empty()) {
+                arguments << QStringLiteral("--cookie-file")
+                          << GUIUtil::PathToQString(AbsPathForConfigVal(gArgs, cookie));
+            }
+            if (!QProcess::startDetached(launcher, arguments, web_dir.absolutePath())) {
+                QMessageBox::warning(this, tr("BTCN2 Web"), tr("Cannot start the local Web runtime."));
+            }
+        };
+#ifdef BTCN2_EMBEDDED_WEB
+        if (QFile::exists(EMBEDDED_WEB_PREFIX + QStringLiteral("/BTCN2-Web.exe"))) {
+            const QDir root(GUIUtil::PathToQString(gArgs.GetDataDirNet()) + QStringLiteral("/Web"));
+            const QString error = ExtractEmbeddedWeb(root);
+            if (!error.isEmpty()) {
+                QMessageBox::warning(this, tr("BTCN2 Web"), error);
+                return;
+            }
+            const auto openInstalled = [root, openWeb] { openWeb(SelectedWebRuntime(root)); };
+            if (gArgs.GetBoolArg("-autowebupdate", true) && gArgs.GetBoolArg("-networkactive", true) &&
+                !gArgs.IsArgSet("-proxy") && !gArgs.IsArgSet("-onlynet")) {
+                webAction->setEnabled(false);
+                statusBar()->showMessage(tr("Checking BTCN2 Web on GitHub…"));
+                auto* updater = new QProcess(this);
+                connect(updater, &QProcess::finished, this,
+                        [this, updater, openInstalled](int exit_code, QProcess::ExitStatus status) {
+                    if (status != QProcess::NormalExit || exit_code != 0) {
+                        statusBar()->showMessage(tr("Web update unavailable; opening installed version."), 8000);
+                    } else {
+                        statusBar()->clearMessage();
+                    }
+                    webAction->setEnabled(true);
+                    updater->deleteLater();
+                    openInstalled();
+                });
+                updater->start(root.filePath(EMBEDDED_WEB_VERSION + QStringLiteral("/BTCN2-Web.exe")),
+                               {QStringLiteral("--check-update"), QStringLiteral("--web-install-root"), root.absolutePath()});
+                if (!updater->waitForStarted(3000)) {
+                    webAction->setEnabled(true);
+                    updater->deleteLater();
+                    statusBar()->showMessage(tr("Web update unavailable; opening installed version."), 8000);
+                    openInstalled();
+                }
+            } else {
+                openInstalled();
+            }
+            return;
+        }
+#endif
+        const QDir web_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/Web"));
+        if (QFileInfo(web_dir.filePath(QStringLiteral("BTCN2-Web.exe"))).isFile()) {
+            openWeb(web_dir);
+            return;
+        }
+        QMessageBox::information(this, tr("BTCN2 Web"),
+                                 tr("The local Web launcher is unavailable. Opening Public Mode; live data requires an HTTPS gateway."));
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://btcnative2.github.io/BTCN2-Web/")));
+    });
 
     usedSendingAddressesAction = new QAction(tr("&Sending addresses"), this);
     usedSendingAddressesAction->setStatusTip(tr("Show the list of used sending addresses and labels"));
@@ -649,6 +791,7 @@ void BitcoinGUI::createToolBars()
         toolbar->addAction(sendCoinsAction);
         toolbar->addAction(receiveCoinsAction);
         toolbar->addAction(historyAction);
+        toolbar->addAction(webAction);
         overviewAction->setChecked(true);
 
 #ifdef ENABLE_WALLET
@@ -1345,6 +1488,7 @@ void BitcoinGUI::changeEvent(QEvent *e)
         sendCoinsAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/send")));
         receiveCoinsAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/receiving_addresses")));
         historyAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/history")));
+        webAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/connect_4")));
     }
 
     QMainWindow::changeEvent(e);

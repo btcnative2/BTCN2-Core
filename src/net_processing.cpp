@@ -4,6 +4,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <net_processing.h>
+#include <btcn2_community_relay.h>
 
 #include <addrman.h>
 #include <arith_uint256.h>
@@ -3720,6 +3721,8 @@ void PeerManagerImpl::ProcessMessage(CNode& pfrom, const std::string& msg_type, 
         return;
     }
 
+    if (btcn2_community::g_relay.Receive(pfrom, msg_type, vRecv)) return;
+
     if (msg_type == NetMsgType::SENDHEADERS) {
         peer->m_prefers_headers = true;
         return;
@@ -5952,5 +5955,6 @@ bool PeerManagerImpl::SendMessages(CNode* pto)
             MakeAndPushMessage(*pto, NetMsgType::GETDATA, vGetData);
     } // release cs_main
     MaybeSendFeefilter(*pto, *peer, current_time);
+    for (auto& msg : btcn2_community::g_relay.Tick(*pto)) m_connman.PushMessage(pto, std::move(msg));
     return true;
 }

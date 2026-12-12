@@ -1357,6 +1357,8 @@ RPCHelpMan getblockchaininfo()
                 {RPCResult::Type::BOOL, "randomx_background_required", "Checkpoint mode is configured and historical RandomX requires an independent audit; does not guarantee the audit thread is running"},
                 {RPCResult::Type::BOOL, "initialblockdownload", "(debug information) estimate of whether this node is in Initial Block Download mode"},
                 {RPCResult::Type::BOOL, "asic_ticket_lab", "Regtest-only experimental ASIC ticket format enabled"},
+                {RPCResult::Type::NUM, "capacity_v3_activation_height", "Height at which Capacity Ticket V3 activates"},
+                {RPCResult::Type::NUM, "capacity_ticket_version_next", "Capacity Ticket version required for the next block"},
                 {RPCResult::Type::NUM, "randomx_background_height", "Checkpoint history independently checked by the background RandomX verifier; 0 if no progress"},
                 {RPCResult::Type::NUM, "randomx_header_checkpoint_height", "Provisional best-header checkpoint for this session, or -1 if not established"},
                 {RPCResult::Type::STR_HEX, "chainwork", "total amount of work in active chain, in hexadecimal"},

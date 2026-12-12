@@ -36,7 +36,7 @@ set(CLIENT_VERSION_RC 0)
 set(CLIENT_VERSION_IS_RELEASE "true")
 set(BTCN2_VERSION_MAJOR 4)
 set(BTCN2_VERSION_MINOR 2)
-set(BTCN2_VERSION_BUILD 0)
+set(BTCN2_VERSION_BUILD 1)
 set(COPYRIGHT_YEAR "2026")
 
 # During the enabling of the CXX and CXXOBJ languages, we modify
@@ -104,6 +104,7 @@ option(BUILD_DAEMON "Build bitcoind executable." ON)
 option(BUILD_GUI "Build bitcoin-qt executable." OFF)
 option(BUILD_CLI "Build bitcoin-cli executable." ON)
 set(BTCN2_EMBED_TOR_DIR "" CACHE PATH "Directory containing tor.exe and data/geoip files to embed in bitcoin-qt.")
+set(BTCN2_EMBED_WEB_DIR "" CACHE PATH "Directory containing BTCN2-Web.exe and _internal to embed in bitcoin-qt.")
 
 option(BUILD_TESTS "Build test_bitcoin and other unit test executables." ON)
 option(ENABLE_DNA_RANDOMX "Build the BTCN2 RandomX capacity-ticket consensus verifier." ON)
@@ -114,7 +115,7 @@ option(BUILD_UTIL_CHAINSTATE "Build experimental bitcoin-chainstate executable."
 option(BUILD_KERNEL_LIB "Build experimental bitcoinkernel library." ${BUILD_UTIL_CHAINSTATE})
 
 option(ENABLE_WALLET "Enable wallet." ON)
-if(ENABLE_WALLET)
+if(TRUE) # SQLite is also used by the off-chain Community store.
   if(VCPKG_TARGET_TRIPLET)
     # Use of the `unofficial::` namespace is a vcpkg package manager convention.
     find_package(unofficial-sqlite3 CONFIG REQUIRED)

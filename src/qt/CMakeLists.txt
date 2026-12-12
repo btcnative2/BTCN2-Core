@@ -258,6 +258,20 @@ add_executable(bitcoin-qt
 )
 set_target_properties(bitcoin-qt PROPERTIES OUTPUT_NAME btcnative2-qt)
 
+if(WIN32 AND BTCN2_EMBED_WEB_DIR)
+  if(NOT EXISTS "${BTCN2_EMBED_WEB_DIR}/BTCN2-Web.exe" OR NOT IS_DIRECTORY "${BTCN2_EMBED_WEB_DIR}/_internal")
+    message(FATAL_ERROR "BTCN2_EMBED_WEB_DIR must contain BTCN2-Web.exe and _internal")
+  endif()
+  file(GLOB_RECURSE embedded_web_files CONFIGURE_DEPENDS "${BTCN2_EMBED_WEB_DIR}/*")
+  qt_add_resources(bitcoin-qt "btcn2_embedded_web"
+    PREFIX "/btcn2/web"
+    BASE "${BTCN2_EMBED_WEB_DIR}"
+    BIG_RESOURCES
+    FILES ${embedded_web_files}
+  )
+  target_compile_definitions(bitcoinqt PRIVATE BTCN2_EMBEDDED_WEB)
+endif()
+
 if(WIN32 AND BTCN2_EMBED_TOR_DIR)
   set(embedded_tor_files
     "${BTCN2_EMBED_TOR_DIR}/tor.exe"

@@ -303,6 +303,7 @@ add_library(bitcoin_node STATIC EXCLUDE_FROM_ALL
 )
 target_link_libraries(bitcoin_node
   PRIVATE
+    SQLite3::SQLite3
     core_interface
     bitcoin_common
     bitcoin_util

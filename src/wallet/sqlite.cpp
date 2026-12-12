@@ -5,6 +5,7 @@
 #include <bitcoin-build-config.h> // IWYU pragma: keep
 
 #include <wallet/sqlite.h>
+#include <btcn2_community_sqlite_runtime.h>
 
 #include <chainparams.h>
 #include <crypto/common.h>
@@ -119,22 +120,8 @@ SQLiteDatabase::SQLiteDatabase(const fs::path& dir_path, const fs::path& file_pa
         LogInfo("Using SQLite Version %s", SQLiteDatabaseVersion());
         LogInfo("Using wallet %s", fs::PathToString(m_dir_path));
 
-        if (++g_sqlite_count == 1) {
-            // Setup logging
-            int ret = sqlite3_config(SQLITE_CONFIG_LOG, ErrorLogCallback, nullptr);
-            if (ret != SQLITE_OK) {
-                throw std::runtime_error(strprintf("SQLiteDatabase: Failed to setup error log: %s\n", sqlite3_errstr(ret)));
-            }
-            // Force serialized threading mode
-            ret = sqlite3_config(SQLITE_CONFIG_SERIALIZED);
-            if (ret != SQLITE_OK) {
-                throw std::runtime_error(strprintf("SQLiteDatabase: Failed to configure serialized threading mode: %s\n", sqlite3_errstr(ret)));
-            }
-        }
-        int ret = sqlite3_initialize(); // This is a no-op if sqlite3 is already initialized
-        if (ret != SQLITE_OK) {
-            throw std::runtime_error(strprintf("SQLiteDatabase: Failed to initialize SQLite: %s\n", sqlite3_errstr(ret)));
-        }
+        if (g_sqlite_count == 0) btcn2_community::SQLiteRuntime::Acquire(ErrorLogCallback);
+        ++g_sqlite_count;
     }
 
     try {
@@ -179,12 +166,7 @@ void SQLiteDatabase::Cleanup() noexcept
     Close();
 
     LOCK(g_sqlite_mutex);
-    if (--g_sqlite_count == 0) {
-        int ret = sqlite3_shutdown();
-        if (ret != SQLITE_OK) {
-            LogPrintf("SQLiteDatabase: Failed to shutdown SQLite: %s\n", sqlite3_errstr(ret));
-        }
-    }
+    if (--g_sqlite_count == 0) btcn2_community::SQLiteRuntime::Release();
 }
 
 bool SQLiteDatabase::Verify(bilingual_str& error)
