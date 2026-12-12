@@ -94,12 +94,36 @@
 
 #ifdef BTCN2_EMBEDDED_WEB
 namespace {
-const QString EMBEDDED_WEB_VERSION = QStringLiteral("0.9.6");
+// BTCN2_WEB_BUILD_REVISION
+const QJsonObject& EmbeddedWebMeta()
+{
+    static const QJsonObject meta = [] {
+        QFile file(QStringLiteral(":/btcn2/web/_internal/version.json"));
+        if (!file.open(QIODevice::ReadOnly)) return QJsonObject{};
+        return QJsonDocument::fromJson(file.readAll()).object();
+    }();
+    return meta;
+}
+QString EmbeddedWebVersion() { return EmbeddedWebMeta().value(QStringLiteral("version")).toString(); }
+int EmbeddedWebBuild() { return EmbeddedWebMeta().value(QStringLiteral("build")).toInt(-1); }
+QString RuntimeFolder(const QString& version, int build)
+{
+    return build > 0 ? version + QStringLiteral("-b") + QString::number(build) : version;
+}
+bool ValidRuntimeIdentity(const QString& version, int build)
+{
+    return QRegularExpression(QStringLiteral("^(0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})$")).match(version).hasMatch()
+        && build >= 0 && build <= 999999;
+}
 const QString EMBEDDED_WEB_PREFIX = QStringLiteral(":/btcn2/web");
 
 QString ExtractEmbeddedWeb(const QDir& root)
 {
-    const QString destination_root = root.filePath(EMBEDDED_WEB_VERSION);
+    if (!ValidRuntimeIdentity(EmbeddedWebVersion(), EmbeddedWebBuild()) || EmbeddedWebBuild() < 1 ||
+        EmbeddedWebMeta().value(QStringLiteral("api_version")).toInt() != 1) {
+        return QObject::tr("Embedded Web build marker is invalid.");
+    }
+    const QString destination_root = root.filePath(RuntimeFolder(EmbeddedWebVersion(), EmbeddedWebBuild()));
     QDirIterator files(EMBEDDED_WEB_PREFIX, QDir::Files, QDirIterator::Subdirectories);
     while (files.hasNext()) {
         const QString resource = files.next();
@@ -132,21 +156,25 @@ QDir SelectedWebRuntime(const QDir& root)
 {
     QFile marker(root.filePath(QStringLiteral("current.json")));
     if (marker.open(QIODevice::ReadOnly)) {
-        const QString version = QJsonDocument::fromJson(marker.readAll()).object().value(QStringLiteral("version")).toString();
-        if (QRegularExpression(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$")).match(version).hasMatch() &&
-            QVersionNumber::fromString(version) > QVersionNumber::fromString(EMBEDDED_WEB_VERSION)) {
-            const QDir updated(root.filePath(version));
+        const QJsonObject selected = QJsonDocument::fromJson(marker.readAll()).object();
+        const QString version = selected.value(QStringLiteral("version")).toString();
+        const int build = selected.value(QStringLiteral("build")).toInt(-1);
+        const int comparison = QVersionNumber::compare(QVersionNumber::fromString(version), QVersionNumber::fromString(EmbeddedWebVersion()));
+        if (ValidRuntimeIdentity(version, build) && build >= 1 &&
+            (comparison > 0 || (comparison == 0 && build > EmbeddedWebBuild()))) {
+            const QDir updated(root.filePath(RuntimeFolder(version, build)));
             QFile runtime_marker(updated.filePath(QStringLiteral("_internal/version.json")));
             if (QFileInfo::exists(updated.filePath(QStringLiteral("BTCN2-Web.exe"))) &&
                 QFileInfo::exists(updated.filePath(QStringLiteral("_internal/public/index.html"))) &&
                 runtime_marker.open(QIODevice::ReadOnly)) {
                 const QJsonObject runtime = QJsonDocument::fromJson(runtime_marker.readAll()).object();
                 if (runtime.value(QStringLiteral("version")).toString() == version &&
+                    runtime.value(QStringLiteral("build")).toInt(-1) == build &&
                     runtime.value(QStringLiteral("api_version")).toInt() == 1) return updated;
             }
         }
     }
-    return QDir(root.filePath(EMBEDDED_WEB_VERSION));
+    return QDir(root.filePath(RuntimeFolder(EmbeddedWebVersion(), EmbeddedWebBuild())));
 }
 } // namespace
 #endif
@@ -476,7 +504,8 @@ void BitcoinGUI::createActions()
                 return;
             }
             const auto openInstalled = [root, openWeb] { openWeb(SelectedWebRuntime(root)); };
-            if (!gArgs.GetBoolArg("-autowebupdate", true)) {
+            if (!gArgs.GetBoolArg("-autowebupdate", true) || !gArgs.GetBoolArg("-networkactive", true) ||
+                gArgs.IsArgSet("-proxy") || gArgs.IsArgSet("-onion") || gArgs.IsArgSet("-onlynet")) {
                 openInstalled();
                 return;
             }
@@ -493,8 +522,13 @@ void BitcoinGUI::createActions()
                     [finishUpdate](int, QProcess::ExitStatus) { finishUpdate(); });
             connect(update, &QProcess::errorOccurred, this,
                     [finishUpdate](QProcess::ProcessError) { finishUpdate(); });
-            update->start(root.filePath(EMBEDDED_WEB_VERSION + QStringLiteral("/BTCN2-Web.exe")),
-                          {QStringLiteral("--check-update"), QStringLiteral("--web-install-root"), root.absolutePath()});
+            const fs::path update_cookie = gArgs.GetPathArg("-rpccookiefile", ".cookie");
+            QStringList update_args{QStringLiteral("--check-update"), QStringLiteral("--web-install-root"), root.absolutePath(),
+                                    QStringLiteral("--rpc-port"), QString::number(gArgs.GetIntArg("-rpcport", BaseParams().RPCPort()))};
+            if (!update_cookie.empty()) {
+                update_args << QStringLiteral("--cookie-file") << GUIUtil::PathToQString(AbsPathForConfigVal(gArgs, update_cookie));
+            }
+            update->start(root.filePath(RuntimeFolder(EmbeddedWebVersion(), EmbeddedWebBuild()) + QStringLiteral("/BTCN2-Web.exe")), update_args);
             return;
         }
 #endif
