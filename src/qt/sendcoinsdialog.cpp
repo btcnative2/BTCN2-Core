@@ -68,6 +68,7 @@ SendCoinsDialog::SendCoinsDialog(const PlatformStyle *_platformStyle, QWidget *p
     platformStyle(_platformStyle)
 {
     ui->setupUi(this);
+    m_coin_control->m_include_unsafe_inputs = true;
 
     if (!_platformStyle->getImagesOnButtons()) {
         ui->addButton->setIcon(QIcon());
@@ -288,6 +289,8 @@ bool SendCoinsDialog::PrepareSendText(QString& question_string, QString& informa
 
     CCoinControl coin_control = *m_coin_control;
     coin_control.m_allow_other_inputs = !coin_control.HasSelected(); // future, could introduce a checkbox to customize this value.
+    coin_control.m_min_depth = 0;
+    coin_control.m_include_unsafe_inputs = true;
     prepareStatus = model->prepareTransaction(*m_current_transaction, coin_control);
 
     // process prepareStatus and on error generate message shown to user
@@ -372,6 +375,16 @@ bool SendCoinsDialog::PrepareSendText(QString& question_string, QString& informa
             question_string.append(tr("Not signalling Replace-By-Fee, BIP-125."));
         }
         question_string.append("</span>");
+    }
+
+    std::vector<COutPoint> inputs;
+    for (const auto& input : m_current_transaction->getWtx()->vin) inputs.push_back(input.prevout);
+    const auto coins = model->wallet().getCoins(inputs);
+    for (size_t i = 0; i < inputs.size(); ++i) {
+        if (coins[i].depth_in_main_chain == 0 && model->wallet().getWalletTx(inputs[i].hash).debit == 0) {
+            question_string.append(QStringLiteral("<hr /><span style='color:#aa0000;'>") + tr("This transaction spends unconfirmed funds. If a parent transaction is replaced or rejected, this transaction may also become invalid.") + QStringLiteral("</span>"));
+            break;
+        }
     }
 
     // add total amount in all subdivision units
@@ -708,7 +721,7 @@ void SendCoinsDialog::setBalance(const interfaces::WalletBalances& balances)
 {
     if(model && model->getOptionsModel())
     {
-        CAmount balance = balances.balance;
+        CAmount balance = balances.balance + balances.unconfirmed_balance;
         if (model->wallet().hasExternalSigner()) {
             ui->labelBalanceName->setText(tr("External balance:"));
         }
@@ -791,6 +804,8 @@ void SendCoinsDialog::useAvailableBalance(SendCoinsEntry* entry)
     // Copy to avoid modifying the member's data.
     CCoinControl coin_control = *m_coin_control;
     coin_control.m_allow_other_inputs = !coin_control.HasSelected();
+    coin_control.m_min_depth = 0;
+    coin_control.m_include_unsafe_inputs = true;
 
     // Calculate available amount to send.
     CAmount amount = model->getAvailableBalance(&coin_control);
@@ -930,6 +945,7 @@ void SendCoinsDialog::coinControlFeatureChanged(bool checked)
 
     if (!checked && model) { // coin control features disabled
         m_coin_control = std::make_unique<CCoinControl>();
+        m_coin_control->m_include_unsafe_inputs = true;
     }
 
     coinControlUpdateLabels();

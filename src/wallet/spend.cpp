@@ -398,6 +398,11 @@ CoinsResult AvailableCoins(const CWallet& wallet,
                 safeTx = false;
             }
 
+            // Unsafe input selection permits incoming zero-conf funds, never outputs from RBF replacements.
+            if (nDepth == 0 && (wtx.mapValue.count("replaces_txid") || wtx.mapValue.count("replaced_by_txid"))) {
+                continue;
+            }
+
             if (nDepth == 0 && params.check_version_trucness) {
                 if (coinControl->m_version == TRUC_VERSION) {
                     if (wtx.tx->version != TRUC_VERSION) continue;
@@ -546,13 +551,14 @@ const CTxOut& FindNonChangeParentOutput(const CWallet& wallet, const COutPoint& 
     return ptx->vout[n];
 }
 
-std::map<CTxDestination, std::vector<COutput>> ListCoins(const CWallet& wallet)
+std::map<CTxDestination, std::vector<COutput>> ListCoins(const CWallet& wallet, bool include_unsafe)
 {
     AssertLockHeld(wallet.cs_wallet);
 
     std::map<CTxDestination, std::vector<COutput>> result;
 
     CCoinControl coin_control;
+    coin_control.m_include_unsafe_inputs = include_unsafe;
     CoinFilterParams coins_params;
     coins_params.skip_locked = false;
     for (const COutput& coin : AvailableCoins(wallet, &coin_control, /*feerate=*/std::nullopt, coins_params).All()) {

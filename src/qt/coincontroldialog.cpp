@@ -565,7 +565,7 @@ void CoinControlDialog::updateView()
 
     BitcoinUnit nDisplayUnit = model->getOptionsModel()->getDisplayUnit();
 
-    for (const auto& coins : model->wallet().listCoins()) {
+    for (const auto& coins : model->wallet().listCoins(/*include_unsafe=*/true)) {
         CCoinControlWidgetItem* itemWalletAddress{nullptr};
         QString sWalletAddress = QString::fromStdString(EncodeDestination(coins.first));
         QString sWalletLabel = model->getAddressTableModel()->labelForAddress(sWalletAddress);
@@ -637,7 +637,7 @@ void CoinControlDialog::updateView()
             itemOutput->setData(COLUMN_DATE, Qt::UserRole, QVariant((qlonglong)out.time));
 
             // confirmations
-            itemOutput->setText(COLUMN_CONFIRMATIONS, QString::number(out.depth_in_main_chain));
+            itemOutput->setText(COLUMN_CONFIRMATIONS, out.depth_in_main_chain == 0 ? tr("Unconfirmed") : tr("Confirmed (%1)").arg(out.depth_in_main_chain));
             itemOutput->setData(COLUMN_CONFIRMATIONS, Qt::UserRole, QVariant((qlonglong)out.depth_in_main_chain));
 
             // transaction hash
@@ -652,6 +652,7 @@ void CoinControlDialog::updateView()
                 m_coin_control.UnSelect(output); // just to be sure
                 itemOutput->setDisabled(true);
                 itemOutput->setIcon(COLUMN_CHECKBOX, platformStyle->SingleColorIcon(":/icons/lock_closed"));
+                itemOutput->setText(COLUMN_CONFIRMATIONS, tr("Locked"));
             }
 
             // set checkbox

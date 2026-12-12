@@ -605,11 +605,11 @@ uint256 WalletModel::getLastBlockProcessed() const
 
 CAmount WalletModel::getAvailableBalance(const CCoinControl* control)
 {
-    // No selected coins, return the cached balance
-    if (!control || !control->HasSelected()) {
+    // Legacy callers without coin control use the cached trusted balance.
+    if (!control) {
         const interfaces::WalletBalances& balances = getCachedBalance();
         return balances.balance;
     }
-    // Fetch balance from the wallet, taking into account the selected coins
+    // Qt Send may include eligible unconfirmed inputs; its spendable amount is not the displayed balance.
     return wallet().getAvailableBalance(*control);
 }

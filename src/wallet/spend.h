@@ -102,7 +102,7 @@ const CTxOut& FindNonChangeParentOutput(const CWallet& wallet, const COutPoint& 
 /**
  * Return list of available coins and locked coins grouped by non-change output address.
  */
-std::map<CTxDestination, std::vector<COutput>> ListCoins(const CWallet& wallet) EXCLUSIVE_LOCKS_REQUIRED(wallet.cs_wallet);
+std::map<CTxDestination, std::vector<COutput>> ListCoins(const CWallet& wallet, bool include_unsafe = false) EXCLUSIVE_LOCKS_REQUIRED(wallet.cs_wallet);
 
 struct SelectionFilter {
     CoinEligibilityFilter filter;

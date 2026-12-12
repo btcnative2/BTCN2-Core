@@ -439,11 +439,11 @@ public:
         LOCK(m_wallet->cs_wallet);
         return OutputGetCredit(*m_wallet, txout);
     }
-    CoinsList listCoins() override
+    CoinsList listCoins(bool include_unsafe) override
     {
         LOCK(m_wallet->cs_wallet);
         CoinsList result;
-        for (const auto& entry : ListCoins(*m_wallet)) {
+        for (const auto& entry : ListCoins(*m_wallet, include_unsafe)) {
             auto& group = result[entry.first];
             for (const auto& coin : entry.second) {
                 group.emplace_back(coin.outpoint,

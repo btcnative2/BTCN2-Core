@@ -189,17 +189,16 @@ void OverviewPage::setBalance(const interfaces::WalletBalances& balances)
     if (!walletModel->hasLoadedBalance()) {
         const QString loading = tr("Loading balance…");
         ui->labelBalance->setText(loading);
-        ui->labelUnconfirmed->setText(loading);
         ui->labelTotal->setText(loading);
         ui->labelImmature->hide();
         ui->labelImmatureText->hide();
         return;
     }
     BitcoinUnit unit = walletModel->getOptionsModel()->getDisplayUnit();
-    ui->labelBalance->setText(BitcoinUnits::formatWithPrivacy(unit, balances.balance, BitcoinUnits::SeparatorStyle::ALWAYS, m_privacy));
-    ui->labelUnconfirmed->setText(BitcoinUnits::formatWithPrivacy(unit, balances.unconfirmed_balance, BitcoinUnits::SeparatorStyle::ALWAYS, m_privacy));
+    const CAmount balance = balances.balance + balances.unconfirmed_balance;
+    ui->labelBalance->setText(BitcoinUnits::formatWithPrivacy(unit, balance, BitcoinUnits::SeparatorStyle::ALWAYS, m_privacy));
     ui->labelImmature->setText(BitcoinUnits::formatWithPrivacy(unit, balances.immature_balance, BitcoinUnits::SeparatorStyle::ALWAYS, m_privacy));
-    ui->labelTotal->setText(BitcoinUnits::formatWithPrivacy(unit, balances.balance + balances.unconfirmed_balance + balances.immature_balance, BitcoinUnits::SeparatorStyle::ALWAYS, m_privacy));
+    ui->labelTotal->setText(BitcoinUnits::formatWithPrivacy(unit, balance + balances.immature_balance, BitcoinUnits::SeparatorStyle::ALWAYS, m_privacy));
     // only show immature (newly mined) balance if it's non-zero, so as not to complicate things
     // for the non-mining users
     bool showImmature = balances.immature_balance != 0;
@@ -303,7 +302,6 @@ void OverviewPage::showOutOfSyncWarning(bool fShow)
 void OverviewPage::setMonospacedFont(const QFont& f)
 {
     ui->labelBalance->setFont(f);
-    ui->labelUnconfirmed->setFont(f);
     ui->labelImmature->setFont(f);
     ui->labelTotal->setFont(f);
 }

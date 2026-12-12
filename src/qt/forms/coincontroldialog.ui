@@ -365,6 +365,13 @@
     </widget>
    </item>
    <item>
+    <widget class="QLabel" name="labelCoinStatusNote">
+     <property name="text">
+      <string>Confirmed and unconfirmed coins can be selected. Locked coins are disabled; immature and conflicted coins are excluded.</string>
+     </property>
+    </widget>
+   </item>
+   <item>
     <widget class="CoinControlTreeWidget" name="treeWidget">
      <property name="contextMenuPolicy">
       <enum>Qt::CustomContextMenu</enum>
