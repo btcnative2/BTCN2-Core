@@ -94,7 +94,7 @@
 
 #ifdef BTCN2_EMBEDDED_WEB
 namespace {
-const QString EMBEDDED_WEB_VERSION = QStringLiteral("0.9.5");
+const QString EMBEDDED_WEB_VERSION = QStringLiteral("0.9.6");
 const QString EMBEDDED_WEB_PREFIX = QStringLiteral(":/btcn2/web");
 
 QString ExtractEmbeddedWeb(const QDir& root)
