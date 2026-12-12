@@ -7,6 +7,7 @@ This index groups project guidance while preserving versioned paths used by rele
 - [Windows quick start](v4.2/BTCN2_V42_QUICK_START.md)
 - [Upgrade guide](v4.2/BTCN2_V42_UPGRADE_GUIDE.md)
 - [Verification status](v4.2/BTCN2_V42_VERIFICATION_STATUS.md)
+- [V0.9.6 Build 001 source provenance](v4.2/BUILD_PROVENANCE_V096_B001.md)
 
 ## Windows
 
