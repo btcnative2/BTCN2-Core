@@ -1,4 +1,10 @@
-# BTCN2 Core V4.2.2
+# BTCN2 Core V4.2.2 + Web V0.9.5 Preview
+
+This preview adds signed voluntary mining reports, `getminingnetworksummary`, and matching live mining statistics in Qt's embedded Web. Clicking **BTCN2 Web** extracts the bundled V0.9.5 runtime to the selected network data directory, checks GitHub for a newer **stable, complete Web runtime**, verifies its size and SHA-256, then opens the selected version. If the update is unavailable, Qt opens the bundled version. `-autowebupdate=0` disables this check. Qt/Core binaries do not update themselves, and prereleases are excluded from automatic Web updates. The stable V4.2.2 release remains available separately.
+
+No consensus, Genesis, blockchain, wallet or mining rule changes are included in this preview.
+
+## Stable V4.2.2 information
 
 **BTC Native2 — Proven algorithms. A different mining architecture.**
 

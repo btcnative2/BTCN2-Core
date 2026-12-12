@@ -476,7 +476,25 @@ void BitcoinGUI::createActions()
                 return;
             }
             const auto openInstalled = [root, openWeb] { openWeb(SelectedWebRuntime(root)); };
-            openInstalled();
+            if (!gArgs.GetBoolArg("-autowebupdate", true)) {
+                openInstalled();
+                return;
+            }
+            auto* update = new QProcess(this);
+            const auto finishUpdate = [this, update, openInstalled] {
+                if (update->property("btcn2_opened").toBool()) return;
+                update->setProperty("btcn2_opened", true);
+                webAction->setEnabled(true);
+                openInstalled();
+                update->deleteLater();
+            };
+            webAction->setEnabled(false);
+            connect(update, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+                    [finishUpdate](int, QProcess::ExitStatus) { finishUpdate(); });
+            connect(update, &QProcess::errorOccurred, this,
+                    [finishUpdate](QProcess::ProcessError) { finishUpdate(); });
+            update->start(root.filePath(EMBEDDED_WEB_VERSION + QStringLiteral("/BTCN2-Web.exe")),
+                          {QStringLiteral("--check-update"), QStringLiteral("--web-install-root"), root.absolutePath()});
             return;
         }
 #endif
