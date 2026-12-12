@@ -3728,6 +3728,7 @@ void PeerManagerImpl::ProcessMessage(CNode& pfrom, const std::string& msg_type, 
         return;
     }
 
+    if (btcn2_community::g_relay.ReceiveMining(pfrom, msg_type, vRecv)) return;
     if (btcn2_community::g_relay.Receive(pfrom, msg_type, vRecv)) return;
 
     if (msg_type == NetMsgType::SENDHEADERS) {
@@ -5960,6 +5961,7 @@ bool PeerManagerImpl::SendMessages(CNode* pto)
             MakeAndPushMessage(*pto, NetMsgType::GETDATA, vGetData);
     } // release cs_main
     MaybeSendFeefilter(*pto, *peer, current_time);
+    for (auto& msg : btcn2_community::g_relay.TickMining(*pto)) m_connman.PushMessage(pto, std::move(msg));
     for (auto& msg : btcn2_community::g_relay.Tick(*pto)) m_connman.PushMessage(pto, std::move(msg));
     return true;
 }

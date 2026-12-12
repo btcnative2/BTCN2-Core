@@ -94,7 +94,7 @@
 
 #ifdef BTCN2_EMBEDDED_WEB
 namespace {
-const QString EMBEDDED_WEB_VERSION = QStringLiteral("0.9.3");
+const QString EMBEDDED_WEB_VERSION = QStringLiteral("0.9.5");
 const QString EMBEDDED_WEB_PREFIX = QStringLiteral(":/btcn2/web");
 
 QString ExtractEmbeddedWeb(const QDir& root)
@@ -134,7 +134,7 @@ QDir SelectedWebRuntime(const QDir& root)
     if (marker.open(QIODevice::ReadOnly)) {
         const QString version = QJsonDocument::fromJson(marker.readAll()).object().value(QStringLiteral("version")).toString();
         if (QRegularExpression(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$")).match(version).hasMatch() &&
-            QVersionNumber::fromString(version) > QVersionNumber(0, 9, 3)) {
+            QVersionNumber::fromString(version) > QVersionNumber::fromString(EMBEDDED_WEB_VERSION)) {
             const QDir updated(root.filePath(version));
             QFile runtime_marker(updated.filePath(QStringLiteral("_internal/version.json")));
             if (QFileInfo::exists(updated.filePath(QStringLiteral("BTCN2-Web.exe"))) &&
@@ -476,33 +476,7 @@ void BitcoinGUI::createActions()
                 return;
             }
             const auto openInstalled = [root, openWeb] { openWeb(SelectedWebRuntime(root)); };
-            if (gArgs.GetBoolArg("-autowebupdate", true) && gArgs.GetBoolArg("-networkactive", true) &&
-                !gArgs.IsArgSet("-proxy") && !gArgs.IsArgSet("-onlynet")) {
-                webAction->setEnabled(false);
-                statusBar()->showMessage(tr("Checking BTCN2 Web on GitHub…"));
-                auto* updater = new QProcess(this);
-                connect(updater, &QProcess::finished, this,
-                        [this, updater, openInstalled](int exit_code, QProcess::ExitStatus status) {
-                    if (status != QProcess::NormalExit || exit_code != 0) {
-                        statusBar()->showMessage(tr("Web update unavailable; opening installed version."), 8000);
-                    } else {
-                        statusBar()->clearMessage();
-                    }
-                    webAction->setEnabled(true);
-                    updater->deleteLater();
-                    openInstalled();
-                });
-                updater->start(root.filePath(EMBEDDED_WEB_VERSION + QStringLiteral("/BTCN2-Web.exe")),
-                               {QStringLiteral("--check-update"), QStringLiteral("--web-install-root"), root.absolutePath()});
-                if (!updater->waitForStarted(3000)) {
-                    webAction->setEnabled(true);
-                    updater->deleteLater();
-                    statusBar()->showMessage(tr("Web update unavailable; opening installed version."), 8000);
-                    openInstalled();
-                }
-            } else {
-                openInstalled();
-            }
+            openInstalled();
             return;
         }
 #endif

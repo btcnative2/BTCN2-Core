@@ -734,6 +734,9 @@ public:
     int64_t m_community_last_hello{0}, m_community_last_send{0}, m_community_recv_window{0};
     unsigned m_community_recv_count{0};
     bool m_community_announced{false};
+    // Mining heartbeat state, message-processing thread only.
+    int64_t m_mining_remote_until{0},m_mining_last_hello{0},m_mining_last_send{0},m_mining_recv_window{0};
+    unsigned m_mining_recv_count{0};uint64_t m_mining_cursor{0};
     // Setting fDisconnect to true will cause the node to be disconnected the
     // next time DisconnectNodes() runs
     std::atomic_bool fDisconnect{false};

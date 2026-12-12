@@ -4,6 +4,7 @@
 #define BITCOIN_BTCN2_COMMUNITY_RELAY_H
 
 #include <btcn2_community_store.h>
+#include <btcn2_mining_relay.h>
 #include <hash.h>
 #include <util/fs.h>
 #include <support/cleanse.h>
@@ -76,7 +77,7 @@ class Relay {
     std::deque<int64_t> m_local,m_verify;
     struct Pending {Message message;std::shared_ptr<std::promise<std::string>> done;};
     std::deque<Pending> m_queue;
-    Store m_store;std::thread m_writer;
+    Store m_store;std::thread m_writer;btcn2_mining::Relay m_mining;
     void Prune(int64_t now){std::erase_if(m_messages,[&](const Message& m){return m.timestamp<=now-TTL;});std::erase_if(m_seen,[&](const auto& kv){return kv.second<=now-TTL;});}
     static bool Budget(std::deque<int64_t>& q,size_t max,int64_t now){while(!q.empty()&&q.front()<=now-60)q.pop_front();if(q.size()>=max)return false;
         q.push_back(now);return true;}
@@ -112,6 +113,10 @@ class Relay {
     }
 public:
     ~Relay(){Stop();}
+    std::string PublishMining(btcn2_mining::Report r){std::lock_guard lock(m_mutex);if(!m_ready)return "Node identity unavailable";return m_mining.Publish(std::move(r),m_key,m_pub,m_network);}
+    UniValue MiningStatus(){std::lock_guard lock(m_mutex);return m_mining.Status(m_pub);}
+    bool ReceiveMining(CNode& p,const std::string& type,DataStream& stream){if(type!="n2minhello"&&type!="n2minstatus")return false;std::lock_guard lock(m_mutex);if(!m_ready)return true;return m_mining.Receive(p,type,stream,m_pub,m_network);}
+    std::vector<CSerializedNetMsg> TickMining(CNode& p){std::lock_guard lock(m_mutex);if(!m_ready)return {};return m_mining.Tick(p);}
     void Start(const fs::path& datadir,const uint256& network,bool autojoin){
         std::lock_guard lock(m_mutex);m_network=network;
         try{
@@ -133,7 +138,7 @@ public:
         {std::lock_guard lock(m_mutex);m_enabled=false;m_stop=true;++m_epoch;m_cv.notify_all();}
         if(m_writer.joinable())m_writer.join();
         {std::lock_guard disk(m_store_mutex);m_store.Close();}
-        {std::lock_guard lock(m_mutex);m_ready=false;m_key=CKey{};m_pub=CPubKey{};m_messages.clear();m_seen.clear();m_pending_ids.clear();m_local.clear();m_verify.clear();}
+        {std::lock_guard lock(m_mutex);m_ready=false;m_mining.Clear();m_key=CKey{};m_pub=CPubKey{};m_messages.clear();m_seen.clear();m_pending_ids.clear();m_local.clear();m_verify.clear();}
     }
     std::string Enable(bool enabled){std::lock_guard lock(m_mutex);if(!m_ready)return m_error.empty()?"Community storage not initialized.":m_error;if(enabled!=m_enabled){m_enabled=enabled;++m_epoch;}return {};}
     std::string Send(const std::string& text){

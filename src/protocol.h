@@ -272,6 +272,8 @@ inline const std::array ALL_NET_MESSAGE_TYPES{std::to_array<std::string>({
     NetMsgType::VERACK,
     "n2cmhello",
     "n2cmmsg",
+    "n2minhello",
+    "n2minstatus",
     NetMsgType::ADDR,
     NetMsgType::ADDRV2,
     NetMsgType::SENDADDRV2,

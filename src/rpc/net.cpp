@@ -1524,9 +1524,112 @@ static RPCHelpMan getcommunityhistory()
             return btcn2_community::g_relay.History(before);
         }};
 }
+// Off-chain telemetry only. Do not hold cs_main while taking the relay mutex.
+static UniValue MiningNetworkSummary(const JSONRPCRequest& request)
+{
+    auto& chainman = EnsureChainman(EnsureAnyNodeContext(request.context));
+    uint256 parent;
+    int height{-1};
+    {
+        LOCK(cs_main);
+        if (const auto* tip = chainman.ActiveChain().Tip()) {
+            parent = tip->GetBlockHash(); height = tip->nHeight;
+        }
+    }
+    const UniValue snapshot = btcn2_community::g_relay.MiningStatus();
+    int active{0}, same{0}, rx_count{0}, sha_count{0};
+    double rx{0}, sha{0}; // Bounded telemetry estimates, not monetary quantities.
+    for (const auto& row : snapshot["reports"].getValues()) {
+        if (!row["running"].get_bool() || row["age"].getInt<int64_t>() >= 90) continue;
+        ++active;
+        if (height < 0 || row["parent"].get_str() != parent.GetHex() || row["height"].getInt<int64_t>() != int64_t{height} + 1) continue;
+        ++same;
+        const auto r = row["rx_hps"].getInt<int64_t>(), s = row["sha_hps"].getInt<int64_t>();
+        if (r >= 0) {rx += static_cast<double>(r); ++rx_count;}
+        if (s >= 0) {sha += static_cast<double>(s); ++sha_count;}
+    }
+    bool current{false};
+    {
+        LOCK(cs_main);
+        const auto* tip = chainman.ActiveChain().Tip();
+        current = tip && height >= 0 && tip->GetBlockHash() == parent;
+    }
+    UniValue result{UniValue::VOBJ};
+    result.pushKV("supported", true);
+    result.pushKV("active_reporting_nodes", active);
+    result.pushKV("tip", current ? UniValue{parent.GetHex()} : UniValue{});
+    result.pushKV("height", current ? UniValue{height} : UniValue{});
+    result.pushKV("same_tip_miners", current ? UniValue{same} : UniValue{});
+    result.pushKV("excluded_miners", current ? UniValue{active-same} : UniValue{});
+    result.pushKV("rx_hps_reporters", current ? UniValue{rx_count} : UniValue{});
+    result.pushKV("sha_hps_reporters", current ? UniValue{sha_count} : UniValue{});
+    result.pushKV("rx_hps", current && rx_count ? UniValue{rx} : UniValue{});
+    result.pushKV("sha_hps", current && sha_count ? UniValue{sha} : UniValue{});
+    return result;
+}
+
+static RPCHelpMan getminingnetworksummary()
+{
+    return RPCHelpMan{"getminingnetworksummary", "Sum fresh voluntary mining reports for the local active tip. Not a global network hashrate or proof of work. Unknown rates are null.\n", {},
+        RPCResult{RPCResult::Type::OBJ, "", "Same-tip mining report summary", {
+            {RPCResult::Type::BOOL, "supported", "Whether mining telemetry is supported"},
+            {RPCResult::Type::NUM, "active_reporting_nodes", "Fresh running reports"},
+            {RPCResult::Type::ANY, "tip", "Local tip hash, or null during a tip change"},
+            {RPCResult::Type::ANY, "height", "Local tip height, or null during a tip change"},
+            {RPCResult::Type::ANY, "same_tip_miners", "Running reports building on the local tip, or null"},
+            {RPCResult::Type::ANY, "excluded_miners", "Running reports on another tip, or null"},
+            {RPCResult::Type::ANY, "rx_hps_reporters", "Same-tip reports with a known RandomX rate, or null"},
+            {RPCResult::Type::ANY, "sha_hps_reporters", "Same-tip reports with a known SHA rate, or null"},
+            {RPCResult::Type::ANY, "rx_hps", "Reported RandomX H/s, or null when unknown"},
+            {RPCResult::Type::ANY, "sha_hps", "Reported SHA-256d H/s, or null when unknown"},
+        }}, RPCExamples{HelpExampleCli("getminingnetworksummary", "")},
+        [&](const RPCHelpMan&, const JSONRPCRequest& request) -> UniValue {return MiningNetworkSummary(request);}};
+}
+
+static RPCResult MiningStatusResult()
+{
+    return RPCResult{RPCResult::Type::OBJ, "", "Signed mining reports", {
+        {RPCResult::Type::STR_HEX, "node_id", "Local public node identity"},
+        {RPCResult::Type::ARR, "reports", "Reports currently held by this node", {
+            {RPCResult::Type::OBJ, "", "Signed report", {
+                {RPCResult::Type::STR_HEX, "node_id", "Reporting public node identity"},
+                {RPCResult::Type::STR, "name", "Public miner name"},
+                {RPCResult::Type::STR, "mode", "Reported mining mode"},
+                {RPCResult::Type::BOOL, "running", "Whether the miner reports running"},
+                {RPCResult::Type::NUM, "height", "Candidate block height"},
+                {RPCResult::Type::STR_HEX, "parent", "Candidate parent block hash"},
+                {RPCResult::Type::NUM, "rx_hps", "Reported RandomX H/s, or -1 if unknown"},
+                {RPCResult::Type::NUM, "sha_hps", "Reported SHA H/s, or -1 if unknown"},
+                {RPCResult::Type::NUM_TIME, "timestamp", "Heartbeat time"},
+                {RPCResult::Type::NUM, "age", "Heartbeat age in seconds"},
+                {RPCResult::Type::BOOL, "local", "Whether the report is from this node"},
+            }},
+        }},
+    }};
+}
+
+static RPCHelpMan getminingnetwork()
+{
+    return RPCHelpMan{"getminingnetwork", "Read signed off-chain mining reports. Rates are self-reported, not proofs.\n", {},
+        MiningStatusResult(), RPCExamples{HelpExampleCli("getminingnetwork", "")},
+        [&](const RPCHelpMan&, const JSONRPCRequest&) -> UniValue {return btcn2_community::g_relay.MiningStatus();}};
+}
+static RPCHelpMan setminingheartbeat()
+{
+    return RPCHelpMan{"setminingheartbeat", "Publish a voluntary signed off-chain mining report. Never supplies proof of work.\n",
+        {{"name",RPCArg::Type::STR,RPCArg::Optional::NO,"Public node name"},{"mode",RPCArg::Type::STR,RPCArg::Optional::NO,"Mining mode"},{"running",RPCArg::Type::BOOL,RPCArg::Optional::NO,"Agent running"},{"height",RPCArg::Type::NUM,RPCArg::Optional::NO,"Candidate height"},{"parent",RPCArg::Type::STR_HEX,RPCArg::Optional::NO,"Parent hash"},{"rx_hps",RPCArg::Type::NUM,RPCArg::Optional::NO,"Reported RandomX H/s or -1 unknown"},{"sha_hps",RPCArg::Type::NUM,RPCArg::Optional::NO,"Reported SHA H/s or -1 unknown"}},
+        MiningStatusResult(),RPCExamples{""},
+        [&](const RPCHelpMan&,const JSONRPCRequest& request)->UniValue {
+            btcn2_mining::Report r;r.name=request.params[0].get_str();r.mode=request.params[1].get_str();r.running=request.params[2].get_bool();r.height=request.params[3].getInt<int64_t>();r.parent=ParseHashV(request.params[4],"parent");r.rx=request.params[5].getInt<int64_t>();r.sha=request.params[6].getInt<int64_t>();
+            const auto error=btcn2_community::g_relay.PublishMining(std::move(r));if(!error.empty())throw JSONRPCError(RPC_INVALID_PARAMETER,error);return btcn2_community::g_relay.MiningStatus();}};
+}
+
 void RegisterNetRPCCommands(CRPCTable& t)
 {
     static const CRPCCommand commands[]{
+        {"network", &getminingnetwork},
+        {"network", &getminingnetworksummary},
+        {"network", &setminingheartbeat},
         {"network", &getcommunityinfo},
         {"network", &getcommunityhistory},
         {"network", &setcommunityenabled},
