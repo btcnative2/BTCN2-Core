@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Isolated regtest: compare report summary across nodes, then exclude a different tip."""
+"""Isolated regtest: compare report summary and reject a wrong parent tip."""
 import time
 from test_framework.test_framework import BitcoinTestFramework
-from test_framework.util import assert_equal
+from test_framework.util import assert_equal, assert_raises_rpc_error
 class MiningSummaryTest(BitcoinTestFramework):
     def set_test_params(self):self.num_nodes=3;self.setup_clean_chain=True
     def setup_network(self):
@@ -21,8 +21,11 @@ class MiningSummaryTest(BitcoinTestFramework):
         self.wait_until(lambda:c.getminingnetworksummary()['sha_hps']==31000,timeout=90)
         assert_equal(c.getminingnetworksummary()['same_tip_miners'],2)
         time.sleep(1.1)
-        b.setminingheartbeat('Miner B','hybrid',True,h,'11'*32,3,20000)
-        self.wait_until(lambda:c.getminingnetworksummary()['excluded_miners']==1,timeout=90)
+        assert_raises_rpc_error(-8,'Mining heartbeat must report the current local tip',
+                                b.setminingheartbeat,'Miner B','hybrid',True,h,'11'*32,3,20000)
+        assert_equal(c.getminingnetworksummary()['sha_hps'],31000)
+        b.setminingheartbeat('Miner B','idle',False,h,tip,0,0)
+        self.wait_until(lambda:c.getminingnetworksummary()['same_tip_miners']==1,timeout=90)
         assert_equal(c.getminingnetworksummary()['sha_hps'],11000)
         a.setminingheartbeat('Miner A','idle',False,h,tip,0,0)
         self.wait_until(lambda:c.getminingnetworksummary()['same_tip_miners']==0,timeout=90)

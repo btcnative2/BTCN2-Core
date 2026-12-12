@@ -1590,6 +1590,7 @@ static RPCResult MiningStatusResult()
 {
     return RPCResult{RPCResult::Type::OBJ, "", "Signed mining reports", {
         {RPCResult::Type::STR_HEX, "node_id", "Local public node identity"},
+        {RPCResult::Type::NUM, "managed_publication_policy", "Required local publication policy for managed miners"},
         {RPCResult::Type::ARR, "reports", "Reports currently held by this node", {
             {RPCResult::Type::OBJ, "", "Signed report", {
                 {RPCResult::Type::STR_HEX, "node_id", "Reporting public node identity"},
@@ -1632,7 +1633,10 @@ static RPCHelpMan setminingheartbeat()
                     throw JSONRPCError(RPC_INVALID_PARAMETER,"Mining heartbeat must report the current local tip");
                 }
             } // Release cs_main before taking the relay lock; a subsequent tip change is filtered by summary.
-            const auto error=btcn2_community::g_relay.PublishMining(std::move(r));if(!error.empty())throw JSONRPCError(RPC_INVALID_PARAMETER,error);return btcn2_community::g_relay.MiningStatus();}};
+            const auto error=btcn2_community::g_relay.PublishMining(std::move(r));if(!error.empty())throw JSONRPCError(RPC_INVALID_PARAMETER,error);
+            UniValue result=btcn2_community::g_relay.MiningStatus();
+            result.pushKV("managed_publication_policy", 1);
+            return result;}};
 }
 
 void RegisterNetRPCCommands(CRPCTable& t)
