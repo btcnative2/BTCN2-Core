@@ -1,6 +1,6 @@
 # BTCN2 Core V4.2.2 + Web V0.9.6 Preview
 
-This preview adds signed mining reports, `getminingnetworksummary`, and matching live mining statistics in Qt's embedded Web. Web-managed mining now requires successful local publication through the compatible Core RPC; this does not change consensus or require independent miners to publish. Clicking **BTCN2 Web** extracts the bundled V0.9.6 runtime to the selected network data directory, checks GitHub for a newer **stable, complete Web runtime**, verifies its size and SHA-256, then opens the selected version. If the update is unavailable, Qt opens the bundled version. `-autowebupdate=0` disables this check. Qt/Core binaries do not update themselves, and prereleases are excluded from automatic Web updates. The stable V4.2.2 release remains available separately.
+This preview adds signed mining reports, `getminingnetworksummary`, and matching live mining statistics in Qt's embedded Web. Managed Web mining and the official Linux Stratum bridge require successful local publication through the compatible Core RPC; this does not change consensus. Clicking **BTCN2 Web** extracts the bundled V0.9.6 runtime to the selected network data directory, checks GitHub for a newer **stable, complete Web runtime**, verifies its size and SHA-256, then opens the selected version. If the update is unavailable, Qt opens the bundled version. `-autowebupdate=0` disables this check. Qt/Core binaries do not update themselves, and prereleases are excluded from automatic Web updates. The stable V4.2.2 release remains available separately.
 
 No consensus, Genesis, blockchain, wallet or mining rule changes are included in this preview.
 
@@ -12,6 +12,8 @@ V4.2.2 continues the existing BTCN2 mainnet, retains persistent, opt-in public C
 
 ## Download and documentation
 
+- [Linux build guide](BUILD-LINUX.md) for Ubuntu/Debian daemon and CLI
+- [Linux Stratum V3 guide](STRATUM-LINUX.md) for independent ASIC/Bitaxe mining
 - [V4.2.2 Windows release](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.2.2)
 - [V4.2.2 release notes](RELEASE_NOTES_V4.2.2.md)
 - [Web V0.9.3 source and standalone runtime](https://github.com/btcnative2/BTCN2-Web/releases/tag/v0.9.3)

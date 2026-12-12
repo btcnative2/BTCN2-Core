@@ -5,6 +5,8 @@
 
 # Build subdirectories.
 /*build*
+!/build-linux.sh
+!/BUILD-LINUX.md
 !/build-aux
 !/build_msvc
 /vcpkg_installed/

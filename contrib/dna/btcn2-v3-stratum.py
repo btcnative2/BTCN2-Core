@@ -11,6 +11,8 @@ import json
 import math
 import os
 from pathlib import Path
+import re
+import signal
 import struct
 import time
 from collections import Counter
@@ -18,6 +20,9 @@ from collections import Counter
 import btcn2_v4_stratum_core as base
 MASK = 0x1fffe000
 EXTRANONCE1 = '0000000000000000'
+NODE_ID = re.compile(r'0[23][0-9a-f]{64}\Z')
+HEARTBEAT_INTERVAL = 30
+HEARTBEAT_GRACE = 75
 
 
 def compact(data, offset):
@@ -55,6 +60,12 @@ class AsicLab(base.Bridge):
         self.masks = {}
         self.share_stats = Counter()
         self.last_share_error = None
+        self.publication_node_id = None
+        self.publication_ready = False
+        self.publication_last_good = 0.0
+        self.publication_last_sent = 0.0
+        self.publication_state = None
+        self.publication_event = asyncio.Event()
 
     def rpc(self, method, *params):
         values = list(params)
@@ -68,7 +79,8 @@ class AsicLab(base.Bridge):
             folder /= 'dna-private-testnet'
         cookie = (folder / '.cookie').read_text(encoding='utf-8').strip()
         auth = base64.b64encode(cookie.encode('utf-8')).decode('ascii')
-        conn = http.client.HTTPConnection('127.0.0.1', self.args.rpc_port, timeout=330)
+        timeout = 330 if method in ('dnacapacitymine', 'submitblock') else 8
+        conn = http.client.HTTPConnection('127.0.0.1', self.args.rpc_port, timeout=timeout)
         try:
             conn.request('POST', '/', json.dumps({'jsonrpc': '2.0', 'id': 'bridge-v3', 'method': method, 'params': values}),
                          {'Authorization': 'Basic ' + auth, 'Content-Type': 'application/json'})
@@ -90,7 +102,8 @@ class AsicLab(base.Bridge):
         if self.args.allow_stalled_chain and self.args.network == 'main':
             if (info.get('blocks') == 18923 and info.get('headers') == 18923 and
                 info.get('bestblockhash') == '0000000000f6ec2cfd4658a2c6473245168fe1b7ffcfeb06b4a36356a106d4ef' and
-                info.get('randomx_background_height') == 18923):
+                (info.get('randomx_background_required') is False or
+                 info.get('randomx_background_height') == 18923)):
                 checked['initialblockdownload'] = False
         super().check_chain_ready(checked)
         if self.args.network == 'main':
@@ -102,10 +115,89 @@ class AsicLab(base.Bridge):
     async def validate_startup(self):
         info = await super().validate_startup()
         self.args.share_difficulty = min(self.args.share_difficulty, info['difficulty'])
+        publication = await asyncio.to_thread(self.rpc, 'getminingnetwork')
+        node_id = publication.get('node_id') if isinstance(publication, dict) else None
+        if (not isinstance(publication, dict) or publication.get('managed_publication_policy') != 1 or
+            not isinstance(node_id, str) or not NODE_ID.fullmatch(node_id)):
+            raise RuntimeError('Compatible Core with mandatory P2P mining publication is required')
+        self.publication_node_id = node_id
+        await self.publish_heartbeat(False, info)
         print(f'V3 network={self.args.network} share difficulty={self.args.share_difficulty}', flush=True)
         return info
 
+    async def publish_heartbeat(self, running, info=None):
+        if info is None:
+            info = await asyncio.to_thread(self.rpc, 'getblockchaininfo')
+        if running:
+            self.check_chain_ready(info)
+        height = info['blocks'] + 1
+        parent = info['bestblockhash']
+        mode = 'asic' if running else 'idle'
+        rx, sha = (-1, -1) if running else (0, 0)
+        result = await asyncio.to_thread(self.rpc, 'setminingheartbeat',
+            self.args.name, mode, running, height, parent, rx, sha)
+        rows = result.get('reports') if isinstance(result, dict) else None
+        if (not isinstance(result, dict) or result.get('node_id') != self.publication_node_id or
+            result.get('managed_publication_policy') != 1 or not isinstance(rows, list) or
+            not any(r.get('node_id') == self.publication_node_id and r.get('local') is True and
+                    r.get('name') == self.args.name and r.get('mode') == mode and
+                    r.get('running') is running and r.get('height') == height and
+                    r.get('parent') == parent and isinstance(r.get('age'), int) and r['age'] < 10
+                    for r in rows if isinstance(r, dict))):
+            raise RuntimeError('Core did not confirm the local signed mining heartbeat')
+        self.publication_last_good = time.monotonic()
+        self.publication_last_sent = self.publication_last_good
+        self.publication_state = (running, height, parent)
+        self.publication_ready = running
+
+    async def publication_loop(self):
+        while True:
+            try:
+                info = await asyncio.to_thread(self.rpc, 'getblockchaininfo')
+                running = bool(self.clients)
+                state = (running, info['blocks'] + 1, info['bestblockhash'])
+                now = time.monotonic()
+                if ((state != self.publication_state or now - self.publication_last_sent >= HEARTBEAT_INTERVAL) and
+                    now - self.publication_last_sent >= 1.2):
+                    await self.publish_heartbeat(running, info)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                self.publication_ready = False
+                async with self.chain_lock:
+                    await self.invalidate_job('mining publication unavailable')
+                for writer in list(self.clients):
+                    writer.close()
+                print(f'V3 publication error: {exc}', flush=True)
+            try:
+                await asyncio.wait_for(self.publication_event.wait(), timeout=3)
+                self.publication_event.clear()
+            except asyncio.TimeoutError:
+                pass
+
+    async def shutdown_publication(self):
+        self.publication_ready = False
+        async with self.chain_lock:
+            await self.invalidate_job('bridge shutdown')
+        if self.publication_node_id and self.publication_state and self.publication_state[0]:
+            try:
+                await self.publish_heartbeat(False)
+            except Exception as exc:
+                print(f'V3 idle heartbeat on shutdown unavailable: {exc}', flush=True)
+
+    async def sync_tip_locked(self):
+        prior = self.tip
+        tip = await super().sync_tip_locked()
+        if prior is not None and tip != prior:
+            self.publication_ready = False
+            self.publication_event.set()
+            # A candidate for the new tip must wait for its signed heartbeat.
+            return None
+        return tip
+
     async def publish(self, result):
+        if not self.publication_ready or time.monotonic() - self.publication_last_good >= HEARTBEAT_GRACE:
+            return False
         if result.get('ticket_version') != 3:
             raise RuntimeError('Refusing legacy ticket on V3 bridge')
         raw = bytes.fromhex(result['block_hex'])
@@ -142,13 +234,17 @@ class AsicLab(base.Bridge):
 
     async def work_loop(self):
         while True:
-            if not self.clients or self.chain_lock.locked() or not self.needs_work(int(time.time())):
+            if (not self.clients or not self.publication_ready or
+                time.monotonic() - self.publication_last_good >= HEARTBEAT_GRACE or
+                self.chain_lock.locked() or not self.needs_work(int(time.time()))):
                 await asyncio.sleep(0.1)
                 continue
             try:
                 result = await asyncio.to_thread(self.rpc, 'dnacapacitymine',
                     self.args.address, self.args.rx_tries, 1, self.next_rx_nonce, 'true')
                 self.next_rx_nonce = int(result['next_rx_nonce'])
+                if not self.publication_ready or time.monotonic() - self.publication_last_good >= HEARTBEAT_GRACE:
+                    continue
                 if result['status'] == 'work_ready':
                     anchor = int.from_bytes(bytes.fromhex(result['block_hex'])[68:72], 'little')
                     if int(time.time()) >= anchor + 14:
@@ -199,6 +295,8 @@ class AsicLab(base.Bridge):
                         result = (not self.clients or writer in self.clients) and await self.authorize(writer, params)
                         if result:
                             self.clients.add(writer)
+                            self.publication_ready = False
+                            self.publication_event.set()
                     elif method == 'mining.submit':
                         if writer not in self.clients:
                             result, share_error = False, [24, 'unauthorized worker', None]
@@ -212,7 +310,8 @@ class AsicLab(base.Bridge):
                     await self.send(writer, {'id': req.get('id'), 'result': result, 'error': share_error})
                     if method == 'mining.subscribe':
                         await self.send(writer, {'id': None, 'method': 'mining.set_difficulty', 'params': [self.args.share_difficulty]})
-                    if method in ('mining.authorize', 'mining.subscribe') and writer in self.clients and self.job:
+                    if (method in ('mining.authorize', 'mining.subscribe') and writer in self.clients and
+                        self.publication_ready and self.job):
                         await self.send(writer, self.notification())
                 except (ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
                     await self.send(writer, {'id': req.get('id') if isinstance(req, dict) else None,
@@ -221,6 +320,7 @@ class AsicLab(base.Bridge):
             pass
         finally:
             self.clients.discard(writer)
+            self.publication_event.set()
             self.masks.pop(writer, None)
             writer.close()
             try:
@@ -233,7 +333,8 @@ class AsicLab(base.Bridge):
         job = self.job
         if len(params) not in (5, 6):
             return self.reject_share('invalid', 20, 'invalid share fields')
-        if not job or params[1] != job['id']:
+        if (not self.publication_ready or time.monotonic() - self.publication_last_good >= HEARTBEAT_GRACE or
+            not job or params[1] != job['id']):
             return self.reject_share('stale', 21, 'stale job; waiting for current ticket')
         extra = hex_field(params[2], 2)
         ntime = hex_field(params[3], 4)[::-1]
@@ -285,7 +386,7 @@ class AsicLab(base.Bridge):
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--network', choices=('main', 'regtest'), default='main')
-    parser.add_argument('--allow-stalled-chain', action='store_true', help='Allow the fully audited known mainnet tip 18923 despite age-based IBD')
+    parser.add_argument('--allow-stalled-chain', action='store_true', help='Allow the verified known mainnet tip 18923 despite age-based IBD')
     parser.add_argument('--cli', default='', help=argparse.SUPPRESS)
     parser.add_argument('--datadir', required=True)
     parser.add_argument('--rpc-port', type=int, default=19431)
@@ -294,19 +395,35 @@ async def main():
     parser.add_argument('--port', type=int, default=3333)
     parser.add_argument('--rx-tries', type=int, default=100)
     parser.add_argument('--share-difficulty', type=float, default=1.0)
+    parser.add_argument('--name', default='BTCN2 Linux Miner', help='Public P2P mining node label (1-48 ASCII characters)')
     args = parser.parse_args()
 
     args.password = os.environ.get('BTCN2_STRATUM_PASSWORD', '')
     if not math.isfinite(args.share_difficulty) or args.share_difficulty <= 0 or not 1 <= args.rx_tries <= 100000:
         parser.error('Invalid share difficulty or RX budget')
+    if not re.fullmatch(r'[A-Za-z0-9 ._-]{1,48}', args.name) or not args.name.strip():
+        parser.error('Invalid public mining name')
     if args.listen not in ('127.0.0.1', '::1') and not args.password:
         parser.error('Set BTCN2_STRATUM_PASSWORD for a LAN test')
     bridge = AsicLab(args)
     await bridge.validate_startup()
+    loop = asyncio.get_running_loop()
+    try:
+        loop.add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
+    except (NotImplementedError, RuntimeError):
+        pass
     server = await asyncio.start_server(bridge.handle, args.listen, args.port)
     print(f'BTCN2 V3 Stratum listening on {args.listen}:{args.port}; one authorized device', flush=True)
     async with server:
-        await asyncio.gather(server.serve_forever(), bridge.work_loop(), bridge.tip_loop())
+        try:
+            await asyncio.gather(server.serve_forever(), bridge.work_loop(), bridge.tip_loop(), bridge.publication_loop())
+        except asyncio.CancelledError:
+            pass
+        finally:
+            await bridge.shutdown_publication()
+            for writer in list(bridge.masks):
+                writer.close()
+            await asyncio.gather(*(writer.wait_closed() for writer in list(bridge.masks)), return_exceptions=True)
 
 
 if __name__ == '__main__':
