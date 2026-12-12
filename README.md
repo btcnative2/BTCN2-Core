@@ -1,17 +1,19 @@
-# BTCN2 Core V4.2.0
+# BTCN2 Core V4.2.1
 
 **BTC Native2 — Proven algorithms. A different mining architecture.**
 
-V4.2.0 continues the existing BTCN2 mainnet and activates the Capacity Ticket V3 consensus rules at block **18,924**. It does not create a new genesis block or reset the blockchain.
+V4.2.1 continues the existing BTCN2 mainnet and adds persistent, opt-in public Community messaging. The Windows Qt executable includes BTCN2 Web V0.9.2 and extracts it into the selected network data directory when you click **BTCN2 Web**. This release does not change consensus, Genesis, blockchain history or mining rules. The V4.2.0 Capacity Ticket V3 activation remains at block **18,924**.
 
 ## Download and documentation
 
-- [V4.2.0 release assets](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.2.0)
-- [Release notes](doc/v4.2/RELEASE_NOTES.md)
+- [V4.2.1 Windows release](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.2.1)
+- [V4.2.1 release notes](RELEASE_NOTES_V4.2.1.md)
+- [Web V0.9.2 source and standalone runtime](https://github.com/btcnative2/BTCN2-Web/releases/tag/v0.9.2)
+- [V4.2.0 mining and consensus release](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.2.0)
 - [Documentation index](doc/README.md)
 - [V4.2.0 verification status](doc/v4.2/BTCN2_V42_VERIFICATION_STATUS.md)
 
-Verify `RELEASE_SHA256SUMS.txt` before running an asset. The Windows executables are unsigned. Do not use a V4.1 node to follow the chain after the V3 activation height.
+Verify `CORE_RELEASE_SHA256SUMS.txt` before running a V4.2.1 asset. The Windows executables are unsigned. Do not use a V4.1 node to follow the chain after the V3 activation height.
 
 ## Mainnet facts
 
@@ -26,7 +28,7 @@ V3 permits the configured version-rolling mask `0x1fffe000`, two trailing coinba
 
 ## Windows
 
-The distributed package provides a Qt wallet/full node, embedded Tor, and a standalone Stratum V3 bridge. It does not require a separate daemon, CLI, Mining Studio, or Python installation. Start with the launch scripts included in the package and follow the [Windows quick start](doc/v4.2/BTCN2_V42_QUICK_START.md).
+The V4.2.1 package contains `btcnative2-qt.exe`, `bitcoin-cli.exe` and `btcnative2d.exe`. Qt includes bundled Tor and Web V0.9.2. Run Qt directly; the CLI and daemon are optional. The Stratum V3 bridge remains available in the [V4.2.0 package](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.2.0). For node and mining setup, see the [Windows quick start](doc/v4.2/BTCN2_V42_QUICK_START.md).
 
 ## Positioning
 
