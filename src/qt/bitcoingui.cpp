@@ -41,6 +41,7 @@
 #include <common/system.h>
 #include <interfaces/handler.h>
 #include <interfaces/node.h>
+#include <netbase.h>
 #include <node/interface_ui.h>
 #include <util/translation.h>
 #include <validation.h>
@@ -504,7 +505,9 @@ void BitcoinGUI::createActions()
                 return;
             }
             const auto openInstalled = [root, openWeb] { openWeb(SelectedWebRuntime(root)); };
-            if (!gArgs.GetBoolArg("-autowebupdate", true) || !gArgs.GetBoolArg("-networkactive", true) ||
+            Proxy proxy;
+            if (!gArgs.GetBoolArg("-autowebupdate", true) || !m_node.getNetworkActive() ||
+                m_node.getProxy(NET_IPV4, proxy) || m_node.getProxy(NET_IPV6, proxy) || m_node.getProxy(NET_ONION, proxy) ||
                 gArgs.IsArgSet("-proxy") || gArgs.IsArgSet("-onion") || gArgs.IsArgSet("-onlynet")) {
                 openInstalled();
                 return;
