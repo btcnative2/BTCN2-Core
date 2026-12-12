@@ -11,6 +11,9 @@
 
 #include <algorithm>
 #include <array>
+#include <future>
+#include <memory>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -158,7 +161,12 @@ RXCapacityVerifier::~RXCapacityVerifier()
 
 bool RXCapacityVerifier::Calculate(const uint256& job_id, uint64_t ticket_nonce, RXTarget& digest_be)
 {
-    if (!Ready()) return false;
+    return CalculateWithVM(m_vm, job_id, ticket_nonce, digest_be);
+}
+
+bool RXCapacityVerifier::CalculateWithVM(randomx_vm* vm, const uint256& job_id, uint64_t ticket_nonce, RXTarget& digest_be)
+{
+    if (!vm) return false;
     std::vector<uint8_t> bytes(INPUT_DOMAIN.begin(), INPUT_DOMAIN.end());
     bytes.push_back(0);
     bytes.insert(bytes.end(), m_parent.begin(), m_parent.end());
@@ -166,8 +174,38 @@ bool RXCapacityVerifier::Calculate(const uint256& job_id, uint64_t ticket_nonce,
     std::array<uint8_t, 8> nonce{};
     WriteLE64(nonce.data(), ticket_nonce);
     bytes.insert(bytes.end(), nonce.begin(), nonce.end());
-    randomx_calculate_hash(m_vm, bytes.data(), bytes.size(), digest_be.data());
+    randomx_calculate_hash(vm, bytes.data(), bytes.size(), digest_be.data());
     return true;
+}
+
+std::optional<uint64_t> RXCapacityVerifier::SearchMiningBatch(const uint256& job_id, uint64_t start, uint64_t count, unsigned threads, const RXTarget& target)
+{
+    if (!Ready() || !count || count > 32 || threads < 2 || threads > 32) throw std::runtime_error("Invalid parallel RX batch");
+    const unsigned workers = static_cast<unsigned>(std::min<uint64_t>(threads, count));
+    std::vector<std::future<std::optional<uint64_t>>> tasks;
+    tasks.reserve(workers);
+    // Each task owns its VM; initialized cache is read-only while tasks run.
+    // Complete every nonce in the batch so next_rx_nonce remains exact.
+    for (unsigned i = 0; i < workers; ++i) {
+        tasks.emplace_back(std::async(std::launch::async, [&, i] {
+            std::unique_ptr<randomx_vm, decltype(&randomx_destroy_vm)> vm{randomx_create_vm(RANDOMX_FLAG_DEFAULT, m_cache, nullptr), randomx_destroy_vm};
+            if (!vm) throw std::runtime_error("Cannot allocate RX mining VM");
+            std::optional<uint64_t> first;
+            RXTarget digest{};
+            for (uint64_t offset = i; offset < count; offset += workers) {
+                const uint64_t nonce = start + offset;
+                if (!CalculateWithVM(vm.get(), job_id, nonce, digest)) throw std::runtime_error("RX mining calculation failed");
+                if (CheckRXDigestTarget(digest, target, target) && !first) first = nonce;
+            }
+            return first;
+        }));
+    }
+    std::optional<uint64_t> first;
+    for (auto& task : tasks) {
+        const auto result = task.get();
+        if (result && (!first || *result < *first)) first = result;
+    }
+    return first;
 }
 
 bool RXCapacityVerifier::Verify(const uint256& job_id, uint64_t ticket_nonce, const RXTarget& target)

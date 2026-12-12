@@ -2357,6 +2357,7 @@ static RPCHelpMan dnacapacitymine()
             {"max_sha_tries", RPCArg::Type::NUM, RPCArg::Default{1000000}, "Total SHA header trials (1..10000000)"},
             {"start_rx_nonce", RPCArg::Type::NUM, RPCArg::Default{0}, "First RandomX ticket nonce in this search window (0..INT64_MAX)"},
             {"work_only", RPCArg::Type::BOOL, RPCArg::Default{false}, "Return a ticketed block candidate for an external SHA miner"},
+            {"rx_threads", RPCArg::Type::NUM, RPCArg::Default{1}, "Mining-only RandomX threads (1..32; parallel work_only batches max 32 tries)"},
         },
         RPCResult{RPCResult::Type::OBJ, "", "Accepted SHA block with verified capacity ticket", {
             {RPCResult::Type::STR, "status", "block_mined or budget_exhausted"},
@@ -2366,6 +2367,7 @@ static RPCHelpMan dnacapacitymine()
             {RPCResult::Type::NUM, "sha_attempts", "Actually tested SHA headers"},
             {RPCResult::Type::NUM, "rx_attempts", "Actually tested RandomX ticket candidates"},
             {RPCResult::Type::NUM, "rx_tickets_found", "Successful tickets generated"},
+            {RPCResult::Type::NUM, "ticket_nonce", /*optional=*/true, "RandomX ticket nonce when a ticket is found"},
             {RPCResult::Type::NUM, "sha_capacity_per_ticket", "Maximum distinct SHA headers granted by one ticket"},
             {RPCResult::Type::NUM, "ticket_version", /*optional=*/true, "Ticket format; 2/3 are laboratory regtest only"},
             {RPCResult::Type::NUM, "sha_subsidy_sats", /*optional=*/true, "SHA issuance subsidy before fees when mined"},
@@ -2392,6 +2394,10 @@ static RPCHelpMan dnacapacitymine()
             const uint64_t sha_budget{request.params[2].isNull() ? 1000000 : request.params[2].getInt<uint64_t>()};
             const int64_t rx_start{request.params[3].isNull() ? 0 : request.params[3].getInt<int64_t>()};
             const bool work_only{request.params[4].isNull() ? false : request.params[4].get_bool()};
+            const int rx_threads{request.params[5].isNull() ? 1 : request.params[5].getInt<int>()};
+            if (rx_threads < 1 || rx_threads > 32 || (rx_threads > 1 && (!work_only || rx_budget > 32))) {
+                throw JSONRPCError(RPC_INVALID_PARAMETER, "Parallel RX requires work_only and 1..32 tries/threads");
+            }
             if (rx_budget == 0 || rx_budget > 100000 || sha_budget == 0 || sha_budget > 10000000) {
                 throw JSONRPCError(RPC_INVALID_PARAMETER,
                                    "max_rx_tries must be 1..100000 and max_sha_tries must be 1..10000000");
@@ -2450,12 +2456,19 @@ static RPCHelpMan dnacapacitymine()
             dna::RXTarget digest{};
             bool found{false};
 
-            for (uint64_t rx_nonce{static_cast<uint64_t>(rx_start)};
+            std::optional<uint64_t> parallel_ticket;
+            if (rx_threads > 1 && !chainman.m_interrupt) {
+                parallel_ticket = verifier.SearchMiningBatch(*job, static_cast<uint64_t>(rx_start), rx_budget, static_cast<unsigned>(rx_threads), *target);
+                rx_attempts = rx_budget;
+            }
+            for (uint64_t rx_nonce{rx_threads > 1 ? parallel_ticket.value_or(static_cast<uint64_t>(rx_start) + rx_budget) : static_cast<uint64_t>(rx_start)};
                  rx_nonce < static_cast<uint64_t>(rx_start) + rx_budget &&
                  sha_attempts < sha_budget && !chainman.m_interrupt; ++rx_nonce) {
-                ++rx_attempts;
-                if (!verifier.Calculate(*job, rx_nonce, digest)) break;
-                if (!dna::CheckRXDigestTarget(digest, *target, *target)) continue;
+                if (rx_threads == 1) {
+                    ++rx_attempts;
+                    if (!verifier.Calculate(*job, rx_nonce, digest)) break;
+                    if (!dna::CheckRXDigestTarget(digest, *target, *target)) continue;
+                }
                 ++tickets_found;
 
                 CMutableTransaction coinbase{*block.vtx[0]};
@@ -2488,7 +2501,7 @@ static RPCHelpMan dnacapacitymine()
                     result.pushKV("sha_attempts", uint64_t{0});
                     result.pushKV("sha_capacity_per_ticket", sha_capacity);
                     result.pushKV("ticket_version", ticket_version);
-                    result.pushKV("next_rx_nonce", rx_nonce + 1);
+                    result.pushKV("next_rx_nonce", static_cast<uint64_t>(rx_start) + rx_attempts);
                     result.pushKV("ticket_nonce", rx_nonce);
                     result.pushKV("work_job_id", job->GetHex());
                     result.pushKV("block_hex", HexStr(block_ser));

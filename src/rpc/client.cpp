@@ -42,6 +42,7 @@ static const CRPCConvertParam vRPCConvertParams[] =
     { "dnacapacitymine", 2, "max_sha_tries" },
     { "dnacapacitymine", 3, "start_rx_nonce" },
     { "dnacapacitymine", 4, "work_only" },
+    { "dnacapacitymine", 5, "rx_threads" },
     { "dnamineregtest", 0, "sha_blocks" },
     { "dnamineregtest", 1, "rx_blocks" },
     { "dnamineregtest", 3, "rx_transactions" },

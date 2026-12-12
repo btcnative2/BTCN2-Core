@@ -94,7 +94,7 @@
 
 #ifdef BTCN2_EMBEDDED_WEB
 namespace {
-const QString EMBEDDED_WEB_VERSION = QStringLiteral("0.9.2");
+const QString EMBEDDED_WEB_VERSION = QStringLiteral("0.9.3");
 const QString EMBEDDED_WEB_PREFIX = QStringLiteral(":/btcn2/web");
 
 QString ExtractEmbeddedWeb(const QDir& root)
@@ -134,7 +134,7 @@ QDir SelectedWebRuntime(const QDir& root)
     if (marker.open(QIODevice::ReadOnly)) {
         const QString version = QJsonDocument::fromJson(marker.readAll()).object().value(QStringLiteral("version")).toString();
         if (QRegularExpression(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$")).match(version).hasMatch() &&
-            QVersionNumber::fromString(version) > QVersionNumber(0, 9, 2)) {
+            QVersionNumber::fromString(version) > QVersionNumber(0, 9, 3)) {
             const QDir updated(root.filePath(version));
             QFile runtime_marker(updated.filePath(QStringLiteral("_internal/version.json")));
             if (QFileInfo::exists(updated.filePath(QStringLiteral("BTCN2-Web.exe"))) &&

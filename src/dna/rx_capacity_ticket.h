@@ -57,8 +57,11 @@ public:
     bool Ready() const { return m_vm != nullptr; }
     bool Calculate(const uint256& job_id, uint64_t ticket_nonce, RXTarget& digest_be);
     bool Verify(const uint256& job_id, uint64_t ticket_nonce, const RXTarget& target);
+    // Mining only: scan a bounded contiguous window using independent VMs and a shared cache.
+    std::optional<uint64_t> SearchMiningBatch(const uint256& job_id, uint64_t start, uint64_t count, unsigned threads, const RXTarget& target);
 
 private:
+    bool CalculateWithVM(randomx_vm* vm, const uint256& job_id, uint64_t ticket_nonce, RXTarget& digest_be);
     const uint256 m_parent;
     randomx_cache* m_cache{nullptr};
     randomx_vm* m_vm{nullptr};
