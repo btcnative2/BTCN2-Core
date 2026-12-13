@@ -2,7 +2,7 @@
 
 BTC Native2 — Rebooting the Spirit of Bitcoin 2009.
 
-[Core 4.2.3 upgrade and compatibility notes](RELEASE_NOTES_V4.2.3.md)
+[Core 4.2.3 build and upgrade notes](RELEASE_NOTES_V4.2.3.md)
 
 **Original SHA-256d. New Mining Architecture. Bitcoin's Original Spirit.**
 
