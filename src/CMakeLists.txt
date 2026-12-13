@@ -88,7 +88,14 @@ if(ENABLE_DNA_RANDOMX)
     GIT_REPOSITORY https://github.com/tevador/RandomX.git
     GIT_TAG 102f8acf90a7649ada410de5499a7ec62e49e1da
   )
-  FetchContent_MakeAvailable(dna_randomx)
+  # RandomX 1.2.1 declares old CMake policies. Scope compatibility to this
+  # dependency so modern CMake can configure it without changing its source.
+  function(btcn2_make_randomx_available)
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
+    FetchContent_MakeAvailable(dna_randomx)
+    set(dna_randomx_SOURCE_DIR "${dna_randomx_SOURCE_DIR}" PARENT_SCOPE)
+  endfunction()
+  btcn2_make_randomx_available()
   add_library(bitcoin_dna_randomx STATIC EXCLUDE_FROM_ALL
     dna/rx_randomx.cpp
     dna/settlement.cpp
