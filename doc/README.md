@@ -2,6 +2,15 @@
 
 This index groups project guidance while preserving versioned paths used by releases and build tooling. Check the [latest release](https://github.com/btcnative2/BTCN2-Core/releases/latest) for its exact Core and Web versions.
 
+## Core V4.2.3
+
+- [V4.2.3 release notes, build provenance, validation and upgrade instructions](../RELEASE_NOTES_V4.2.3.md)
+- [Download Core V4.2.3 for Windows](https://github.com/btcnative2/BTCN2-Core/releases/tag/v4.2.3)
+- [Independent Stratum V3 bridge for Windows](https://github.com/btcnative2/BTCN2-Core/releases/download/v4.2.3/BTCN2-Stratum-V3.exe) · [SHA-256 checksum](https://github.com/btcnative2/BTCN2-Core/releases/download/v4.2.3/BTCN2-Stratum-V3-SHA256SUMS.txt)
+- [Linux daemon and CLI build](../BUILD-LINUX.md) · [Linux Stratum V3 guide](../STRATUM-LINUX.md)
+
+The Windows release includes Core Qt, daemon and CLI. The standalone Windows Stratum bridge is a separate asset. Linux users can build the daemon and CLI from source and run the bridge without Qt or Web. The bridge was tested with simulated S19 and Bitaxe clients; physical ASIC and Bitaxe hardware remain unverified. Stratum share acceptance alone does not confirm a block on mainnet.
+
 ## Getting Started
 
 - [Windows quick start](v4.2/BTCN2_V42_QUICK_START.md)
