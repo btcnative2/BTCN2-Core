@@ -6,6 +6,7 @@ import sys
 import time
 from types import SimpleNamespace
 import unittest
+from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 spec = importlib.util.spec_from_file_location('btcn2_v3', Path(__file__).with_name('btcn2-v3-stratum.py'))
@@ -74,6 +75,16 @@ class V3LinuxTests(unittest.IsolatedAsyncioTestCase):
         await bridge.publish_heartbeat(False, current)
         self.assertEqual(calls[-1][1][1:3], ('idle', False))
         self.assertEqual(calls[-1][1][-2:], (0, 0))
+
+    async def test_shutdown_retries_rate_limited_idle(self):
+        bridge = v3.AsicLab(args())
+        bridge.publication_node_id = NODE
+        bridge.publish_heartbeat = AsyncMock(side_effect=[RuntimeError('Mining heartbeat rate limited'), None])
+        with patch.object(asyncio, 'sleep', new_callable=AsyncMock) as sleep:
+            await bridge.shutdown_publication()
+        sleep.assert_awaited_once_with(1.1)
+        self.assertEqual(bridge.publish_heartbeat.await_count, 2)
+        bridge.publish_heartbeat.assert_awaited_with(False)
 
     async def test_missing_signed_local_report_fails_closed(self):
         bridge = v3.AsicLab(args())

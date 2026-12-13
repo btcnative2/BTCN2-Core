@@ -179,11 +179,19 @@ class AsicLab(base.Bridge):
         self.publication_ready = False
         async with self.chain_lock:
             await self.invalidate_job('bridge shutdown')
-        if self.publication_node_id and self.publication_state and self.publication_state[0]:
+        if not self.publication_node_id:
+            return
+        for attempt in range(2):
             try:
                 await self.publish_heartbeat(False)
+                return
             except Exception as exc:
+                # Core accepts one local heartbeat per wall-clock second.
+                if attempt == 0 and 'Mining heartbeat rate limited' in str(exc):
+                    await asyncio.sleep(1.1)
+                    continue
                 print(f'V3 idle heartbeat on shutdown unavailable: {exc}', flush=True)
+                return
 
     async def sync_tip_locked(self):
         prior = self.tip
