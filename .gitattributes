@@ -1,2 +1,5 @@
 src/clientversion.cpp export-subst
 ci/** text eol=lf
+.python-version text eol=lf
+depends/** text=auto eol=lf
+src/leveldb/** text=auto eol=lf
