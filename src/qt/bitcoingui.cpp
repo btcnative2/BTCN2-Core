@@ -505,12 +505,44 @@ void BitcoinGUI::createActions()
                 return;
             }
             const auto openInstalled = [root, openWeb] { openWeb(SelectedWebRuntime(root)); };
-            Proxy proxy;
-            if (!gArgs.GetBoolArg("-autowebupdate", true) || !m_node.getNetworkActive() ||
-                m_node.getProxy(NET_IPV4, proxy) || m_node.getProxy(NET_IPV6, proxy) || m_node.getProxy(NET_ONION, proxy) ||
-                gArgs.IsArgSet("-proxy") || gArgs.IsArgSet("-onion") || gArgs.IsArgSet("-onlynet")) {
+            // Preserve explicit offline and automatic-update preferences.
+            if (!gArgs.GetBoolArg("-autowebupdate", true) || !m_node.getNetworkActive()) {
                 openInstalled();
                 return;
+            }
+
+            Proxy proxy;
+            const bool privacy_restricted =
+                m_node.getProxy(NET_IPV4, proxy) ||
+                m_node.getProxy(NET_IPV6, proxy) ||
+                m_node.getProxy(NET_ONION, proxy) ||
+                gArgs.IsArgSet("-proxy") ||
+                gArgs.IsArgSet("-onion") ||
+                gArgs.IsArgSet("-onlynet");
+
+            if (privacy_restricted) {
+                const auto answer = QMessageBox::question(
+                    this,
+                    tr("BTCN2 Web Update"),
+                    tr("Your node is using Tor, a proxy, or restricted network settings.\n\n"
+                       "The Web updater may connect to GitHub over HTTPS outside your node's configured proxy. "
+                       "This may reveal your public IP address to external services.\n\n"
+                       "Your node's network settings will not be changed.\n\n"
+                       "Allow this update check for this session?\n\n"
+                       "Choose No to open the installed Web version without checking for updates."),
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No);
+
+                if (answer != QMessageBox::Yes) {
+                    openInstalled();
+                    return;
+                }
+
+                // Recheck preferences after the modal dialog.
+                if (!gArgs.GetBoolArg("-autowebupdate", true) || !m_node.getNetworkActive()) {
+                    openInstalled();
+                    return;
+                }
             }
             auto* update = new QProcess(this);
             const auto finishUpdate = [this, update, openInstalled] {
